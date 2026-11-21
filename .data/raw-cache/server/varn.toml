@@ -324,3 +324,6 @@ id = "varn.protect_ranged"
 
 [[varn]]
 id = "varn.protect_magic"
+
+[[varn]]
+id = "varn.spinolyp_transform"
