@@ -1072,6 +1072,7 @@ class EffectInterpreter internal constructor(
                         AccuracyKind.MagicalRanged ->
                             deps.accuracy.rollMagicalRangedAccuracy(npc, t, deps.random)
                         AccuracyKind.Magic -> deps.accuracy.rollMagicAccuracy(npc, t, deps.random)
+                        AccuracyKind.Ranged -> deps.accuracy.rollRangedAccuracy(npc, t, deps.random)
                         AccuracyKind.ByHitType -> rollAccuracy(hitType, t, expr.meleeAttackType)
                     }
                 evaluateDamage(if (landed) expr.on else expr.miss, hitType, t)
