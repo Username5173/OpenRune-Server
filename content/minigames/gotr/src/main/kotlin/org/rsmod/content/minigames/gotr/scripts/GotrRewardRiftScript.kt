@@ -103,7 +103,7 @@ constructor(private val random: GameRandom, private val repo: ObjRepository) : P
         if (random.of(200) == 0) {
             give("obj.catalytic_talisman", 1)
         }
-        if (random.of(300) == 0) {
+        if (!CollectionLog.hasObtained(player, "obj.abyssal_needle") && random.of(300) == 0) {
             give("obj.abyssal_needle", 1)
         }
         if (random.of(700) == 0) {
@@ -121,10 +121,10 @@ constructor(private val random: GameRandom, private val repo: ObjRepository) : P
         if (random.of(200) == 0) {
             give("obj.blood_essence_inactive", 1)
         }
-        if (random.of(40) == 0) {
+        if (!CollectionLog.hasObtained(player, "obj.gotr_tarnished_locket") && random.of(40) == 0) {
             give("obj.gotr_tarnished_locket", 1)
         }
-        if (random.of(60) == 0) {
+        if (!CollectionLog.hasObtained(player, "obj.gotr_lost_bag") && random.of(60) == 0) {
             give("obj.gotr_lost_bag", 1)
         }
     }
