@@ -19,3 +19,6 @@ mining_gotr_large_guardian_remains = 59201
 mining_gotr_huge_guardian_remains = 59202
 mining_gotr_fallen_guardian = 59203
 shop_currency_abyssal_pearl = 59204
+
+[gamevals.obj]
+atlax_diary = 26876
