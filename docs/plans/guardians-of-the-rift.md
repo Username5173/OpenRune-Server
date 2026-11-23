@@ -398,13 +398,13 @@ Cells (from wiki + capture):
 
 ### Reward storage
 
-Add three permanent varps (free 63610-63612 range, verify against `.data/gamevals/varp.rscm`):
+Add three permanent varps (63620-63622; 63610-63617 are already used by Diango varps):
 
 ```toml
 [gamevals.varp]
-gotr_elemental_points = 63610
-gotr_catalytic_points = 63611
-gotr_total_searches  = 63612
+gotr_elemental_points = 63620
+gotr_catalytic_points = 63621
+gotr_total_searches  = 63622
 ```
 
 Use `varp.total_gotr_kills` for rifts closed instead of a fourth custom varp. Do not repeat the
