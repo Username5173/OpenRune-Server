@@ -75,6 +75,8 @@ constructor(
     private var lastRoundMembers = 0
     private var currentElemental = ELEMENTAL_RUNES.first()
     private var currentCatalytic = CATALYTIC_RUNES.first()
+    private var portalPairAnnounced = false
+    private var portalsOpen = false
     private var nextPortalRotation = 0
     private var nextHugePortal = 0
     private var hugePortalClose = 0
@@ -109,19 +111,18 @@ constructor(
 
     fun portalsAvailable(): Boolean =
         when (phase) {
-            GotrPhase.ACTIVE -> mapClock.cycle >= nextPortalRotation
-            GotrPhase.CLOSING -> true
-            GotrPhase.ENDED -> mapClock.cycle - endedStart < PORTAL_CLOSE_TICKS
+            GotrPhase.ACTIVE -> portalsOpen
+            GotrPhase.CLOSING -> portalsOpen
+            GotrPhase.ENDED -> portalsOpen && mapClock.cycle - endedStart < PORTALS_STAY_OPEN_TICKS
             else -> false
         }
 
     fun portalTicksRemaining(): Int =
         when (phase) {
-            GotrPhase.PREPARATION -> {
-                val elapsed = mapClock.cycle - prepStart
-                (GotrRules.PREPARATION_TICKS - elapsed - 1).coerceAtLeast(0)
+            GotrPhase.PREPARATION -> (nextPortalRotation - mapClock.cycle).coerceAtLeast(0)
+            GotrPhase.ACTIVE -> {
+                if (portalsOpen) (nextPortalRotation - mapClock.cycle).coerceAtLeast(0) else 0
             }
-            GotrPhase.ACTIVE -> (nextPortalRotation - mapClock.cycle).coerceAtLeast(0)
             else -> -1
         }
 
@@ -230,7 +231,7 @@ constructor(
 
     fun tick() {
         if (phase == GotrPhase.IDLE) {
-            if (templePlayers().isEmpty()) {
+            if (arenaPlayers().isEmpty()) {
                 return
             }
             beginLobby()
@@ -251,8 +252,7 @@ constructor(
         phase = GotrPhase.LOBBY
         lobbyStart = mapClock.cycle
         power = 0.0
-        currentElemental = ELEMENTAL_RUNES.first()
-        currentCatalytic = CATALYTIC_RUNES.first()
+        portalsOpen = false
         hugePortalClose = 0
         hugeDirection = 0
         barrierLocked = false
@@ -263,11 +263,11 @@ constructor(
     private fun tickLobby() {
         val elapsed = mapClock.cycle - lobbyStart
         when (elapsed) {
-            34 -> broadcast("The rift will become active in 10 seconds.")
-            42 -> broadcast("The rift will become active in 5 seconds.")
-            47 -> broadcast("3...")
-            48 -> broadcast("2...")
-            49 -> broadcast("1...")
+            33 -> broadcast("The rift will become active in 10 seconds.")
+            41 -> broadcast("The rift will become active in 5 seconds.")
+            46 -> broadcast("3...")
+            47 -> broadcast("2...")
+            48 -> broadcast("1...")
         }
         if (elapsed >= GotrRules.LOBBY_TICKS) {
             beginPreparation()
@@ -286,6 +286,10 @@ constructor(
         announcedPreparation = false
         announcedAttack = false
         intensified = false
+        portalsOpen = false
+        portalPairAnnounced = false
+        currentElemental = ELEMENTAL_RUNES.first()
+        currentCatalytic = CATALYTIC_RUNES.first()
         joinedThisRound.clear()
         nextPortalRotation = prepStart + GotrRules.FIRST_PORTAL_TICKS
         nextHugePortal = prepStart + GotrRules.FIRST_HUGE_PORTAL_TICKS
@@ -338,7 +342,7 @@ constructor(
             )
         }
         if (mapClock.cycle >= nextPortalRotation) {
-            rotatePortals()
+            openPortalPair()
             nextPortalRotation = mapClock.cycle + GotrRules.PORTAL_ROTATION_TICKS
         }
         if (mapClock.cycle >= nextHugePortal) {
@@ -358,9 +362,11 @@ constructor(
         }
     }
 
-    private fun rotatePortals() {
+    private fun openPortalPair() {
         currentElemental = random.pick(ELEMENTAL_RUNES.filter { it != currentElemental })
         currentCatalytic = random.pick(CATALYTIC_RUNES.filter { it != currentCatalytic })
+        portalPairAnnounced = true
+        portalsOpen = true
         displayDirty = true
     }
 
@@ -399,6 +405,7 @@ constructor(
         lastRoundFailed = false
         lastRoundMembers = roundPlayers
         broadcast("<col=229628>The Great Guardian successfully closed the rift!</col>")
+        broadcast("The Portal Guardians will keep their rifts open for another 30 seconds.")
         for (player in members) {
             payout(player)
             clearRoundItems(player)
@@ -417,7 +424,7 @@ constructor(
         lastRoundFailed = true
         lastRoundMembers = roundPlayers
         power = 0.0
-        broadcast("<col=ef1020>The Great Guardian has been defeated!</col>")
+        broadcast("<col=ef1020>The Great Guardian was defeated!</col>")
         for (player in members) {
             clearRoundItems(player)
             player.gotrElementalEarned = 0
@@ -430,8 +437,8 @@ constructor(
 
     private fun tickEnded() {
         val elapsed = mapClock.cycle - endedStart
-        if (elapsed == PORTAL_CLOSE_TICKS) {
-            broadcast("The Portal Guardians close their rifts.")
+        if (elapsed >= PORTALS_STAY_OPEN_TICKS && portalsOpen) {
+            portalsOpen = false
             displayDirty = true
         }
         if (elapsed >= GotrRules.ENDED_TICKS) {
@@ -582,6 +589,9 @@ constructor(
     private fun templePlayers(): List<Player> =
         playerList.filter { GotrRules.isInTemple(it.coords) }
 
+    private fun arenaPlayers(): List<Player> =
+        playerList.filter { isPlayingArea(it.coords) }
+
     private fun nextRoundTicks(): Int =
         when (phase) {
             GotrPhase.LOBBY -> (GotrRules.LOBBY_TICKS - (mapClock.cycle - lobbyStart)).coerceAtLeast(0)
@@ -602,8 +612,8 @@ constructor(
         GotrHudState(
             power = power.toInt(),
             maxPower = target(),
-            elementalRune = currentElemental.takeIf { portalsAvailable() },
-            catalyticRune = currentCatalytic.takeIf { portalsAvailable() },
+            elementalRune = currentElemental.takeIf { portalPairAnnounced },
+            catalyticRune = currentCatalytic.takeIf { portalPairAnnounced },
             guardianCount = 0,
             guardianLimit = 10,
             portalTicksRemaining = portalTicksRemaining(),
@@ -660,20 +670,28 @@ constructor(
         if (members.isEmpty()) {
             return
         }
-        if (phase == GotrPhase.IDLE) {
-            beginLobby()
+        when (phase) {
+            GotrPhase.IDLE -> {
+                beginLobby()
+                beginPreparation()
+            }
+            GotrPhase.LOBBY -> beginPreparation()
+            else -> Unit
         }
-        beginPreparation()
     }
 
     fun forceActive() {
-        if (members.isEmpty()) {
+        if (members.isEmpty() || phase == GotrPhase.ACTIVE) {
             return
         }
         if (phase != GotrPhase.PREPARATION) {
             forcePreparation()
+            if (phase != GotrPhase.PREPARATION) {
+                return
+            }
         }
         prepStart = mapClock.cycle - GotrRules.PREPARATION_TICKS
+        nextPortalRotation = mapClock.cycle + 1
         beginActive()
         displayDirty = true
     }
@@ -700,7 +718,7 @@ constructor(
             "members=${members.size} roundPlayers=$roundPlayers portalTicks=${portalTicksRemaining()}"
 
     companion object {
-        private const val PORTAL_CLOSE_TICKS = 51
+        private const val PORTALS_STAY_OPEN_TICKS = 50
 
         private const val WAIT_FOR_FINISH_MESSAGE =
             "It looks like the adventurers within are just finishing up. You must wait until " +

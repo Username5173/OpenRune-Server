@@ -1,34 +1,37 @@
+## Temple of the Eye — GOTR NPC facing and wander overrides.
+## Base spawns live in .data/raw-cache/map/npcs/temple_of_the_eye.toml; never duplicate them.
+
 [[npc]]
 id = "npc.gotr_great_guardian"
 inherit = "npc.gotr_great_guardian"
-defaultMode = "None"
+moveRestrict = "NoMove"
 wanderRange = 0
 respawnDir = "North"
 
 [[npc]]
 id = "npc.gotr_tamara_parent"
 inherit = "npc.gotr_tamara_parent"
-defaultMode = "Wander"
+moveRestrict = "Normal"
 wanderRange = 1
 respawnDir = "SouthWest"
 
 [[npc]]
 id = "npc.gotr_cordelia"
 inherit = "npc.gotr_cordelia"
-defaultMode = "Wander"
+moveRestrict = "Normal"
 wanderRange = 1
 respawnDir = "West"
 
 [[npc]]
 id = "npc.gotr_reward_trader"
 inherit = "npc.gotr_reward_trader"
-defaultMode = "None"
+moveRestrict = "NoMove"
 wanderRange = 0
 respawnDir = "West"
 
 [[npc]]
 id = "npc.dt2_catalytic_guardian"
 inherit = "npc.dt2_catalytic_guardian"
-defaultMode = "None"
+moveRestrict = "NoMove"
 wanderRange = 0
 respawnDir = "East"
