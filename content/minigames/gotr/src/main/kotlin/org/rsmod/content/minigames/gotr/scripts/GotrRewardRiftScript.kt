@@ -99,9 +99,6 @@ constructor(private val random: GameRandom, private val repo: ObjRepository) : P
     }
 
     private fun ProtectedAccess.rollRare() {
-        if (random.of(20) == 0) {
-            give("obj.atlax_diary", 1)
-        }
         if (random.of(200) == 0) {
             give("obj.catalytic_talisman", 1)
         }
