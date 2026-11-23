@@ -6,30 +6,34 @@ brimstone_key_roll = true
 clue = "hard"
 
 [main]
-total = 199
+total = 99
 name = "Skotizo Drops"
 
-[[main.entries]]
+[[main.separate_rolls]]
+numerator = 1
+denominator = 1
+
+[[main.separate_rolls.entries]]
 weight = 75
 obj = "obj.cata_shard"
 count = 1
 
-[[main.entries]]
+[[main.separate_rolls.entries]]
 weight = 15
 obj = "obj.cata_shard"
 count = 2
 
-[[main.entries]]
+[[main.separate_rolls.entries]]
 weight = 5
 obj = "obj.cata_shard"
 count = 3
 
-[[main.entries]]
+[[main.separate_rolls.entries]]
 weight = 4
 obj = "obj.cata_shard"
 count = 4
 
-[[main.entries]]
+[[main.separate_rolls.entries]]
 weight = 1
 obj = "obj.cata_shard"
 count = 5
