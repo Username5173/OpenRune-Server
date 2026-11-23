@@ -1,6 +1,7 @@
 # Guardians of the Rift + Temple of the Eye — implementation plan
 
-Status: proposal, no gameplay code written yet.
+Status: M0–M4 implemented and live-tested; M5 partially implemented; M6 and the quest track
+not started. Last updated 2026-11-24.
 
 Branch: `feature/guardians-of-the-rift`, based on `origin/main` (`fb1d598d`).
 
@@ -15,6 +16,27 @@ Decisions recorded 2026-11-23:
 - Joining: lobby and the 201-tick preparation phase only; denied once creatures spawn.
 - Reward storage: three custom permanent varps (elemental points, catalytic points, total searches).
 - Order: minigame and quest in parallel; the first milestone is correspondingly larger.
+
+## Implementation status (2026-11-24)
+
+- **M0** done. `buildCache` now merges plugin `gamevals.toml` files itself; a separate
+  `mergePluginGamevals` run is no longer required. Content packs are discovered by
+  `PluginPack` implementations (`GotrPluginPack`), so a pack module without one is ignored.
+- **M1** done and live-verified: phases, HUD 746, atmosphere 745, barrier pass/quick-pass/peek/
+  visual-effects, remove/deny messages, phase timings and portal pair/timer arguments.
+- **M2** done. Live-verified mining, workbench, cell tables, altar stones + cell charging, altar
+  exit, Great Guardian feeding, barrier placement and guardian assembly. Talisman rolls and
+  strengthening/recharging still need a dedicated live pass.
+- **M3** done. Waves, barrier carriers/headbars, damage, destruction message, guardian combat,
+  fallen guardian spawns, 60% surge. Wave sizes are still the provisional `members + 3` model.
+- **M4** done except exact parity for the huge portal return leaf. Portals animate, the first two
+  pairs are medium-or-better, agility shortcut and huge-remains access are in.
+- **M5** partial: payout/points, reward rift Search/Check/Big-search, loot table (minus Atlax's
+  diary), Felix shop selection, music tracks, collection-log grants and duplicate guards, ring of
+  the elements, amulet of the eye and deposit pool are implemented. Lantern effects, pearl
+  sacrifice, item destroy text and the win/lose summary scoreboard are still open.
+- **Quest track** not started.
+
 
 ## Sources
 
