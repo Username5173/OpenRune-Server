@@ -37,7 +37,7 @@ constructor(private val arena: SkotizoArena) : PluginScript() {
         npc: Npc,
         demonbane: Boolean,
     ) {
-        val state = arena.stateOf(npc) ?: return
+        val state = arena.stateOf(player)?.second ?: return
         val altar = state.altars.firstOrNull { it.npc.slotId == npc.slotId } ?: return
         val damage = if (demonbane) altar.hitpoints else OTHER_WEAPON_DAMAGE
         arena.damageAltar(state, altar, player, damage)
