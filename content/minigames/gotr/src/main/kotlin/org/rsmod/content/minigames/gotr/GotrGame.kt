@@ -232,6 +232,7 @@ constructor(
     fun tick() {
         if (phase == GotrPhase.IDLE) {
             if (arenaPlayers().isEmpty()) {
+                syncDisplays()
                 return
             }
             beginLobby()
