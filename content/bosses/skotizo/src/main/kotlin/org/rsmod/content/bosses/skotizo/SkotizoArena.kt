@@ -158,6 +158,7 @@ constructor(
     private fun scheduleAltarCycle(sessionId: InstanceId) {
         deps.worldQueues.add(ALTAR_CYCLE_TICKS) {
             val state = states[sessionId] ?: return@add
+            if (state.destroyed) return@add
             if (!state.boss.isSlotAssigned || state.boss.hitpoints <= 0) {
                 scheduleAltarCycle(sessionId)
                 return@add
@@ -173,7 +174,7 @@ constructor(
     }
 
     fun spawnAdds(state: ArenaState) {
-        if (state.addsSpawned) return
+        if (state.destroyed || state.addsSpawned) return
         state.addsSpawned = true
         MINION_OFFSETS.forEachIndexed { index, offset ->
             val tile = state.bossTile.translate(offset.first, offset.second)
@@ -183,7 +184,7 @@ constructor(
     }
 
     fun spawnAnkou(state: ArenaState) {
-        if (state.ankouAlive || !state.addsSpawned) return
+        if (state.destroyed || state.ankouAlive || !state.addsSpawned) return
         state.ankouAlive = true
         val tile = state.bossTile.translate(ANKOU_OFFSET.first, ANKOU_OFFSET.second)
         spawnAdd(state, "npc.cata_boss_ankou", tile, Direction.South)
@@ -208,6 +209,7 @@ constructor(
 
     fun onAddKilled(state: ArenaState, npc: Npc) {
         state.ownedNpcs.removeAll { it.slotId == npc.slotId }
+        if (state.destroyed) return
         if (npc.isVisType("npc.cata_boss_minion")) state.minionsAlive--
         if (npc.isVisType("npc.cata_boss_ankou")) state.ankouAlive = false
         if (state.minionsAlive <= 0 && state.boss.isSlotAssigned && state.boss.hitpoints > 0) {
@@ -219,8 +221,10 @@ constructor(
     }
 
     fun destroy(state: ArenaState) {
-        state.ownedNpcs.forEach { if (it.isSlotAssigned) deps.npcRepo.del(it, 0) }
+        state.destroyed = true
+        val adds = state.ownedNpcs.toList()
         state.ownedNpcs.clear()
+        adds.forEach { if (it.isSlotAssigned) deps.npcRepo.del(it, 0) }
         closeHud(state)
     }
 
@@ -253,6 +257,7 @@ constructor(
         val bossTile: CoordGrid,
         val altars: MutableList<Altar>,
     ) {
+        var destroyed: Boolean = false
         var addsSpawned: Boolean = false
         var minionsAlive: Int = 0
         var ankouAlive: Boolean = false
