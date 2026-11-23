@@ -451,8 +451,12 @@ constructor(
         }
     }
 
-    fun applyGuardianStone(player: Player, stoneObj: String): Boolean {
-        if (!members.contains(player) || phase == GotrPhase.ENDED || phase == GotrPhase.LOBBY) {
+    fun phase(): GotrPhase = phase
+
+    fun isFullPower(): Boolean = powerPercent() >= 100
+
+    fun feedGuardianStones(player: Player, stoneObj: String, count: Int): Boolean {
+        if (count <= 0 || !members.contains(player) || phase == GotrPhase.ENDED || phase == GotrPhase.LOBBY) {
             return false
         }
         val elemental = stoneObj == STONE_ELEMENTAL || stoneObj == STONE_POLYELEMENTAL
@@ -461,15 +465,17 @@ constructor(
             return false
         }
         val poly = stoneObj == STONE_POLYELEMENTAL || stoneObj == STONE_POLYCATALYTIC
+        val baseEnergy = if (poly) GotrRules.POLY_ENERGY_PER_STONE else GotrRules.ENERGY_PER_STONE
 
-        player.statAdvance("stat.runecrafting", GotrRules.RC_XP_PER_STONE)
-        val runEnergyGain = constants.run_max_energy / 100
-        player.runEnergy = minOf(constants.run_max_energy, player.runEnergy + runEnergyGain)
-
-        val baseEnergy =
-            if (poly) GotrRules.POLY_ENERGY_PER_STONE else GotrRules.ENERGY_PER_STONE
-        awardEnergy(player, if (elemental) baseEnergy else 0, if (catalytic) baseEnergy else 0)
-        power = minOf(target().toDouble(), power + 1.0)
+        player.statAdvance("stat.runecrafting", GotrRules.RC_XP_PER_STONE * count)
+        val runGain = constants.run_max_energy / 100 * count
+        player.runEnergy = minOf(constants.run_max_energy, player.runEnergy + runGain)
+        awardEnergy(
+            player,
+            if (elemental) baseEnergy * count else 0,
+            if (catalytic) baseEnergy * count else 0,
+        )
+        power = minOf(target().toDouble(), power + count)
         displayDirty = true
         return true
     }
