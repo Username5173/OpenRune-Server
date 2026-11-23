@@ -318,6 +318,7 @@ constructor(
         currentElemental = ELEMENTAL_RUNES.first()
         currentCatalytic = CATALYTIC_RUNES.first()
         joinedThisRound.clear()
+        defence.beginRound()
         nextPortalRotation = prepStart + GotrRules.FIRST_PORTAL_TICKS
         nextHugePortal = prepStart + GotrRules.FIRST_HUGE_PORTAL_TICKS
         for (player in members) {
@@ -380,6 +381,10 @@ constructor(
             hugePortalClose = 0
             hugeDirection = 0
         }
+        val damage = defence.tick(elapsed, powerPercent(), members.size)
+        if (damage > 0) {
+            power = (power - damage).coerceAtLeast(0.0)
+        }
         if (powerPercent() >= 100) {
             beginClosing()
             return
@@ -431,6 +436,7 @@ constructor(
         endedStart = mapClock.cycle
         lastRoundFailed = false
         lastRoundMembers = roundPlayers
+        defence.stopCreatures()
         broadcast("<col=229628>The Great Guardian successfully closed the rift!</col>")
         broadcast("The Portal Guardians will keep their rifts open for another 30 seconds.")
         for (player in members) {
@@ -451,6 +457,7 @@ constructor(
         lastRoundFailed = true
         lastRoundMembers = roundPlayers
         power = 0.0
+        defence.stopCreatures()
         broadcast("<col=ef1020>The Great Guardian was defeated!</col>")
         for (player in members) {
             clearRoundItems(player)
@@ -657,8 +664,8 @@ constructor(
             maxPower = target(),
             elementalRune = currentElemental.takeIf { portalPairAnnounced },
             catalyticRune = currentCatalytic.takeIf { portalPairAnnounced },
-            guardianCount = 0,
-            guardianLimit = 10,
+            guardianCount = defence.guardianCount(),
+            guardianLimit = defence.guardianLimit(),
             portalTicksRemaining = portalTicksRemaining(),
             hugePortalDirection = hugeDirection,
             hugePortalTicksRemaining = hugePortalTicksRemaining(),

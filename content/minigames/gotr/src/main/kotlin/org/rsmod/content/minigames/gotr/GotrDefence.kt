@@ -1,17 +1,26 @@
 package org.rsmod.content.minigames.gotr
 
+import dev.openrune.ServerCacheManager
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
 import dev.openrune.types.MoveRestrict
 import dev.openrune.types.NpcMode
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
+import org.rsmod.api.random.GameRandom
 import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.repo.npc.NpcRepository
+import org.rsmod.api.route.RayCastValidator
 import org.rsmod.api.route.RouteFactory
+import org.rsmod.game.MapClock
 import org.rsmod.game.entity.Npc
+import org.rsmod.game.headbar.Headbar
+import org.rsmod.game.hit.Hitmark
 import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocInfo
 import org.rsmod.game.loc.LocShape
 import org.rsmod.map.CoordGrid
+import org.rsmod.routefinder.loc.LocLayerConstants
 
 @Singleton
 internal class GotrDefence
@@ -19,30 +28,132 @@ internal class GotrDefence
 constructor(
     private val locs: LocRepository,
     private val npcs: NpcRepository,
+    private val clock: MapClock,
+    private val random: GameRandom,
     private val routes: RouteFactory,
+    private val ray: RayCastValidator,
 ) {
     private val barriers = SITES.associateWith { Barrier(it) }
-    private val guardians = mutableListOf<Npc>()
+    private val creatures = mutableListOf<Fighter>()
+    private val guardians = mutableListOf<Fighter>()
+    private var nextWave = 0
+    private var intensified = false
+    private var running = false
 
-    fun guardianCount(): Int = guardians.count { it.isSlotAssigned }
+    fun guardianCount(): Int = guardians.count { it.hp > 0 }
 
     fun guardianLimit(): Int = GotrDefenceRules.GUARDIAN_LIMIT
 
+    fun beginRound() {
+        clearFighters(creatures)
+        clearFighters(guardians)
+        nextWave = 0
+        intensified = false
+        running = true
+    }
+
+    fun stopCreatures() {
+        running = false
+        for (fighter in creatures + guardians) {
+            die(fighter)
+        }
+        creatures.clear()
+        guardians.clear()
+    }
+
     fun reset() {
+        running = false
+        clearFighters(creatures)
+        clearFighters(guardians)
         for (barrier in barriers.values) {
             barrier.visual?.let { locs.del(it, Int.MAX_VALUE) }
+            removeNpc(barrier.carrier)
             barrier.visual = null
+            barrier.carrier = null
             barrier.tier = 0
             barrier.hp = 0
             barrier.broken = false
             replaceTile(barrier, INACTIVE_TILE)
         }
-        for (guardian in guardians) {
-            if (guardian.isSlotAssigned) {
-                npcs.del(guardian, Int.MAX_VALUE)
+    }
+
+    fun tick(elapsedActiveTicks: Int, powerPercent: Int, memberCount: Int): Int {
+        if (!running || memberCount <= 0) {
+            return 0
+        }
+        if (!intensified && powerPercent >= 60) {
+            intensified = true
+            for (barrier in barriers.values.filter { it.tier > 0 }) {
+                damageBarrier(barrier, minOf(50, (barrier.hp - 1).coerceAtLeast(0)))
             }
         }
-        guardians.clear()
+        if (elapsedActiveTicks >= nextWave) {
+            spawnWave(memberCount)
+            nextWave = nextWaveTick(elapsedActiveTicks)
+        }
+        for (guardian in guardians.toList()) {
+            if (guardian.hp <= 0) {
+                continue
+            }
+            val target = creatures.filter { it.hp > 0 }.minByOrNull { distance(guardian.npc, it.npc) }
+            if (target != null) {
+                fight(guardian, target)
+            } else {
+                walkTowards(guardian, CoordGrid(if (guardian.catalytic) 3606 else 3623, 9514, 0))
+            }
+        }
+        var powerDamage = 0
+        val great = greatGuardian()
+        for (creature in creatures.toList()) {
+            if (creature.hp <= 0) {
+                continue
+            }
+            val retaliation = creature.retaliation?.takeIf { it.hp > 0 && it in guardians }
+            if (retaliation != null) {
+                fight(creature, retaliation)
+                continue
+            }
+            val barrier =
+                barriers.values
+                    .asSequence()
+                    .filter { it.tier > 0 }
+                    .map {
+                        it to
+                            rectangleDistance(
+                                creature.npc.coords.x,
+                                creature.npc.coords.z,
+                                creature.npc.size,
+                                it.site.wall.x,
+                                it.site.wall.z,
+                                it.site.size,
+                            )
+                    }
+                    .minByOrNull { (_, distance) -> distance }
+                    ?.first
+            if (barrier != null) {
+                val carrier = barrier.carrier
+                if (carrier != null && inRange(creature, carrier)) {
+                    if (clock.cycle >= creature.nextAttack) {
+                        attackAnimation(creature, carrier)
+                        damageBarrier(barrier, rollDamage(creature))
+                    }
+                } else if (carrier != null) {
+                    walkTowards(creature, carrier)
+                }
+            } else if (great != null) {
+                if (inRange(creature, great)) {
+                    if (clock.cycle >= creature.nextAttack) {
+                        attackAnimation(creature, great)
+                        powerDamage += rollDamage(creature)
+                    }
+                } else {
+                    walkTowards(creature, great)
+                }
+            }
+        }
+        creatures.removeAll { it.hp <= 0 }
+        guardians.removeAll { it.hp <= 0 }
+        return powerDamage
     }
 
     fun isCellTile(coords: CoordGrid): Boolean = barriers.keys.any { it.tile == coords }
@@ -77,8 +188,25 @@ constructor(
                     LocAngle[barrier.site.wallAngle],
                     LocShape[barrier.site.wallShape],
                 )
+            val npcType =
+                "npc.gotr_barrier_npc_tier${use.tier}" + if (barrier.site.size == 3) "_large" else ""
+            val previous = barrier.carrier
+            if (previous != null) {
+                previous.transmog(
+                    checkNotNull(ServerCacheManager.getNpc(npcType.asRSCM(RSCMType.NPC))),
+                    Int.MAX_VALUE,
+                )
+            } else {
+                barrier.carrier = spawnNpc(npcType, barrier.site.wall)
+            }
             replaceTile(barrier, "loc.gotr_cell_tile_tier${use.tier}")
         }
+        showHealth(
+            barrier.carrier,
+            barrier.hp,
+            GotrDefenceRules.BARRIER_HITPOINTS[barrier.tier - 1],
+            large = true,
+        )
         return use
     }
 
@@ -88,37 +216,227 @@ constructor(
         }
         val symbols = if (catalytic) CATALYTIC_GUARDIANS else ELEMENTAL_GUARDIANS
         val start = CoordGrid(if (catalytic) 3609 else 3620, 9491, 0)
-        val npc = Npc(symbols[tier - 1], start)
-        npc.mode = NpcMode.None
-        npc.ignoreCombatInteractions = true
-        npc.moveRestrict = MoveRestrict.PassThru
-        npc.baseHitpointsLvl = GotrDefenceRules.GUARDIAN_HITPOINTS[tier - 1]
-        npc.hitpoints = npc.baseHitpointsLvl
-        npc.respawns = false
-        npcs.add(npc, Int.MAX_VALUE)
-        guardians += npc
-        walkTowards(npc, CoordGrid(if (catalytic) 3606 else 3623, 9514, 0))
+        val npc = spawnNpc(symbols[tier - 1], start)
+        val fighter =
+            Fighter(
+                npc = npc,
+                hp = GotrDefenceRules.GUARDIAN_HITPOINTS[tier - 1],
+                maxHit = tier * 2,
+                attackTicks = 4,
+                range = if (catalytic) 6 else 1,
+                catalytic = catalytic,
+                species = null,
+            )
+        npc.baseHitpointsLvl = fighter.hp
+        npc.hitpoints = fighter.hp
+        npc.anim("seq.rift_guardian_spawn")
+        fighter.nextAttack = clock.cycle + 4
+        guardians += fighter
+        walkTowards(fighter, CoordGrid(if (catalytic) 3606 else 3623, 9514, 0))
         return true
     }
 
-    private fun walkTowards(npc: Npc, target: CoordGrid) {
-        if (npc.coords == target) {
+    private fun spawnWave(memberCount: Int) {
+        val count = (memberCount + 3).coerceIn(4, 28)
+        if (creatures.size >= count * 4) {
             return
         }
-        val route = routes.create(npc.avatar, target)
-        npc.walk(route.map { CoordGrid(it.x, it.z, it.level) })
+        repeat(count) { index ->
+            val roll = random.of(100)
+            val species =
+                when {
+                    roll < if (intensified) 25 else 8 -> Species.GUARDIAN
+                    roll < if (intensified) 50 else 20 -> Species.WALKER
+                    else -> Species.LEECH
+                }
+            val npc = spawnNpc(species.symbol, CoordGrid(3611 + index % 9, 9518 + index / 9, 0))
+            npc.baseHitpointsLvl = species.hp
+            npc.hitpoints = species.hp
+            creatures +=
+                Fighter(npc, species.hp, species.maxHit, species.attackTicks, 1, false, species)
+        }
+    }
+
+    private fun fight(attacker: Fighter, target: Fighter) {
+        if (!inRange(attacker, target.npc)) {
+            walkTowards(attacker, target.npc)
+            return
+        }
+        if (clock.cycle < attacker.nextAttack) {
+            return
+        }
+        attackAnimation(attacker, target.npc)
+        val damage = rollDamage(attacker).coerceAtMost(target.hp)
+        target.hp -= damage
+        if (attacker.species == null) {
+            target.retaliation = attacker
+        }
+        target.npc.showHitmark(hitmark(damage))
+        showHealth(target.npc, target.hp, target.npc.baseHitpointsLvl)
+        if (target.hp <= 0) {
+            die(target)
+        } else if (damage > 0) {
+            target.npc.anim(target.species?.defend ?: "seq.rift_guardian_defend_melee")
+        }
+    }
+
+    private fun rollDamage(attacker: Fighter): Int = random.of(attacker.maxHit + 1)
+
+    private fun attackAnimation(fighter: Fighter, target: Npc) {
+        fighter.npc.abortRoute()
+        fighter.npc.faceNpc(target)
+        fighter.npc.anim(
+            fighter.species?.attack
+                ?: if (fighter.catalytic) "seq.rift_guardian_attack_ranged"
+                else "seq.rift_guardian_attack_melee"
+        )
+        fighter.nextAttack = clock.cycle + fighter.attackTicks
+    }
+
+    private fun damageBarrier(barrier: Barrier, damage: Int) {
+        barrier.hp = (barrier.hp - damage).coerceAtLeast(0)
+        barrier.carrier?.let { it.showHitmark(hitmark(damage)) }
+        showHealth(
+            barrier.carrier,
+            barrier.hp,
+            GotrDefenceRules.BARRIER_HITPOINTS[barrier.tier - 1],
+            large = true,
+        )
+        if (barrier.hp > 0) {
+            return
+        }
+        barrier.visual?.let { locs.del(it, Int.MAX_VALUE) }
+        removeNpc(barrier.carrier)
+        barrier.visual = null
+        barrier.carrier = null
+        barrier.tier = 0
+        barrier.broken = true
+        replaceTile(barrier, "loc.gotr_cell_tile_broken_repairable")
+    }
+
+    private fun inRange(fighter: Fighter, target: Npc): Boolean =
+        distance(fighter.npc, target) <= fighter.range &&
+            (fighter.range == 1 || ray.hasLineOfSight(fighter.npc.coords, target.coords))
+
+    private fun distance(a: Npc, b: Npc): Int =
+        rectangleDistance(a.coords.x, a.coords.z, a.size, b.coords.x, b.coords.z, b.size)
+
+    private fun walkTowards(fighter: Fighter, target: Npc) {
+        if (clock.cycle < fighter.nextRoute) {
+            return
+        }
+        fighter.nextRoute = clock.cycle + 4
+        val route = routes.create(fighter.npc.avatar, target.avatar)
+        fighter.npc.walk(route.map { CoordGrid(it.x, it.z, it.level) })
+    }
+
+    private fun walkTowards(fighter: Fighter, target: CoordGrid) {
+        if (clock.cycle < fighter.nextRoute || fighter.npc.coords == target) {
+            return
+        }
+        fighter.nextRoute = clock.cycle + 4
+        val route = routes.create(fighter.npc.avatar, target)
+        fighter.npc.walk(route.map { CoordGrid(it.x, it.z, it.level) })
+    }
+
+    private fun die(fighter: Fighter) {
+        fighter.hp = 0
+        fighter.npc.abortRoute()
+        fighter.npc.anim(fighter.species?.death ?: "seq.rift_guardian_death")
+        fighter.npc.lifecycleDelCycle = clock.cycle + 4
+    }
+
+    private fun spawnNpc(symbol: String, coords: CoordGrid): Npc {
+        val npc = Npc(symbol, coords)
+        npc.mode = NpcMode.None
+        npc.ignoreCombatInteractions = true
+        npc.moveRestrict = MoveRestrict.PassThru
+        npcs.add(npc, Int.MAX_VALUE)
+        npc.respawns = false
+        return npc
+    }
+
+    private fun greatGuardian(): Npc? =
+        npcs.findAll(GREAT_GUARDIAN_TILE).firstOrNull {
+            it.type.id == "npc.gotr_great_guardian".asRSCM(RSCMType.NPC)
+        }
+
+    private fun clearFighters(fighters: MutableList<Fighter>) {
+        for (fighter in fighters) {
+            removeNpc(fighter.npc)
+        }
+        fighters.clear()
+    }
+
+    private fun removeNpc(npc: Npc?) {
+        if (npc?.isSlotAssigned == true) {
+            npcs.del(npc, Int.MAX_VALUE)
+        }
     }
 
     private fun replaceTile(barrier: Barrier, symbol: String) {
         locs.findExact(barrier.site.tile, LocShape.GroundDecor)?.let { locs.del(it, Int.MAX_VALUE) }
-        locs.add(
-            barrier.site.tile,
-            symbol,
-            Int.MAX_VALUE,
-            LocAngle[barrier.site.tileAngle],
-            LocShape.GroundDecor,
-        )
+        val layer = LocLayerConstants.of(LocShape.GroundDecor.id)
+        val entity =
+            org.rsmod.game.loc.LocEntity(
+                symbol.asRSCM(RSCMType.LOC),
+                LocShape.GroundDecor.id,
+                barrier.site.tileAngle,
+            )
+        locs.add(LocInfo(layer, barrier.site.tile, entity), Int.MAX_VALUE)
     }
+
+    private fun showHealth(npc: Npc?, hp: Int, max: Int, large: Boolean = false) {
+        if (npc == null) {
+            return
+        }
+        npc.hitpoints = hp.coerceAtLeast(1)
+        val type =
+            checkNotNull(
+                ServerCacheManager.getHealthBar(
+                    (if (large) "headbar.health_50" else "headbar.health_30")
+                        .asRSCM(RSCMType.HEADBAR)
+                )
+            )
+        val fill = (hp * type.segments / max.coerceAtLeast(1)).coerceIn(0, type.segments)
+        npc.showHeadbar(Headbar.fromNoSource(type.id, type.id, fill, fill, 0, 0))
+    }
+
+    private fun hitmark(damage: Int): Hitmark {
+        val type =
+            (if (damage == 0) "hitmark.zero_damage_tint" else "hitmark.regular_damage_tint")
+                .asRSCM(RSCMType.HITMARK)
+        return Hitmark.fromNoSource(type, type, type, damage, 0)
+    }
+
+    private fun nextWaveTick(elapsed: Int): Int =
+        (elapsed / GotrRules.WAVE_TICKS + 1) * GotrRules.WAVE_TICKS
+
+    private fun rectangleDistance(
+        ax: Int,
+        az: Int,
+        aSize: Int,
+        bx: Int,
+        bz: Int,
+        bSize: Int,
+    ): Int {
+        val dx = maxOf(bx - (ax + aSize - 1), ax - (bx + bSize - 1), 0)
+        val dz = maxOf(bz - (az + aSize - 1), az - (bz + bSize - 1), 0)
+        return maxOf(dx, dz)
+    }
+
+    private data class Fighter(
+        val npc: Npc,
+        var hp: Int,
+        val maxHit: Int,
+        val attackTicks: Int,
+        val range: Int,
+        val catalytic: Boolean,
+        val species: Species?,
+        var nextAttack: Int = 0,
+        var nextRoute: Int = 0,
+        var retaliation: Fighter? = null,
+    )
 
     private data class Site(
         val tile: CoordGrid,
@@ -135,10 +453,33 @@ constructor(
         var hp: Int = 0,
         var broken: Boolean = false,
         var visual: LocInfo? = null,
+        var carrier: Npc? = null,
     )
+
+    private enum class Species(
+        val symbol: String,
+        val hp: Int,
+        val maxHit: Int,
+        val attackTicks: Int,
+        val stem: String,
+    ) {
+        LEECH("npc.gotr_abyssal_leech", 5, 1, 2, "leech"),
+        WALKER("npc.gotr_abyssal_walker", 30, 2, 4, "walker"),
+        GUARDIAN("npc.gotr_abyssal_pyramid", 50, 5, 4, "pyramid");
+
+        val attack: String
+            get() = "seq.gotr_abyssal_${stem}_attack"
+
+        val defend: String
+            get() = "seq.gotr_abyssal_${stem}_defend"
+
+        val death: String
+            get() = "seq.gotr_abyssal_${stem}_death"
+    }
 
     private companion object {
         const val INACTIVE_TILE = "loc.gotr_cell_tile_inactive"
+        val GREAT_GUARDIAN_TILE = CoordGrid(3613, 9501, 0)
 
         val ELEMENTAL_GUARDIANS =
             listOf(
