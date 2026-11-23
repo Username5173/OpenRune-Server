@@ -28,7 +28,7 @@ constructor(
 
             phase(PHASE_FIGHT) {
                 weightedSelectorRandom {
-                    +random(melee, weight = MELEE_WEIGHT)
+                    +random(melee, weight = MELEE_WEIGHT, requires = WithinMeleeRange)
                     +random(magic, weight = MAGIC_WEIGHT)
                 }
             }
@@ -67,7 +67,11 @@ constructor(
             val percent = arena.damageReduction(state, hit)
             if (percent < 100) hit.damage = hit.damage * percent / 100
         }
-        if (npc.hitpoints in 1..ADD_SPAWN_HP && !state.addsSpawned) arena.spawnAdds(state)
+        if (npc.hitpoints in 1..ADD_SPAWN_HP && !state.addsSpawned) {
+            if (!state.addsSpawnedOnce || deps.random.randomBoolean(RESUMMON_CHANCE_DENOM)) {
+                arena.spawnAdds(state)
+            }
+        }
     }
 
     private fun melee(): Effect =
@@ -104,11 +108,12 @@ constructor(
         const val ADD_SPAWN_HP = 150
         const val ADD_SPAWN_HP_FRACTION = 1.0 / 3.0
         const val MINION_CHANT = "Gar mulno ful taglo!"
+        const val RESUMMON_CHANCE_DENOM = 4
         const val MELEE_WEIGHT = 3
         const val MAGIC_WEIGHT = 1
         const val SOUND_RADIUS = 10
 
-        const val MELEE_ANIM = "seq.demon_attack"
+        const val MELEE_ANIM = "seq.demon_update_attack_lesser"
         const val MAGIC_ANIM = "seq.demon_casting"
         const val MELEE_SOUND = "synth.demon_attack"
         const val MAGIC_CAST_SOUND = "synth.telegrab_cast_and_fire"

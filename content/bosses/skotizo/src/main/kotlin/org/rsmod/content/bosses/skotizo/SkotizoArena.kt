@@ -5,6 +5,7 @@ import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.types.ItemServerType
 import dev.openrune.types.NpcMode
+import dev.openrune.types.aconverted.SpotanimType
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import org.rsmod.api.bosses.runtime.BossDeps
@@ -40,7 +41,9 @@ constructor(
     ) {
         val state = ArenaState(sessionId, boss, bossTile, altars.toMutableList())
         states[sessionId] = state
-        scheduleAltarCycle(sessionId)
+        altars.forEach { altar ->
+            scheduleAltarWake(sessionId, altar, deps.random.of(ALTAR_TIMER_MIN, ALTAR_TIMER_MAX))
+        }
     }
 
     fun unregister(sessionId: InstanceId) {
@@ -164,27 +167,27 @@ constructor(
         state.players().forEach { it.ifCloseSub(INTERFACE_HUD, eventBus) }
     }
 
-    private fun scheduleAltarCycle(sessionId: InstanceId) {
-        deps.worldQueues.add(ALTAR_CYCLE_TICKS) {
+    private fun scheduleAltarWake(
+        sessionId: InstanceId,
+        altar: Altar,
+        delay: Int,
+    ) {
+        deps.worldQueues.add(delay) {
             val state = states[sessionId] ?: return@add
-            if (state.destroyed) return@add
-            if (!state.boss.isSlotAssigned || state.boss.hitpoints <= 0) {
-                scheduleAltarCycle(sessionId)
-                return@add
-            }
-            val candidates = state.altars.filter { !it.active && it.cooldownUntil <= currentTick() }
-            if (candidates.isNotEmpty()) {
-                val altar = candidates[deps.random.of(candidates.size)]
+            if (state.destroyed || altar.active) return@add
+            if (!state.boss.isSlotAssigned || state.boss.hitpoints <= 0) return@add
+            if (altar.cooldownUntil <= currentTick()) {
                 val player = state.players().firstOrNull()
                 if (player != null) activateAltar(state, altar, player)
             }
-            scheduleAltarCycle(sessionId)
+            scheduleAltarWake(sessionId, altar, deps.random.of(ALTAR_TIMER_MIN, ALTAR_TIMER_MAX))
         }
     }
 
     fun spawnAdds(state: ArenaState) {
         if (state.destroyed || state.addsSpawned) return
         state.addsSpawned = true
+        state.addsSpawnedOnce = true
         MINION_OFFSETS.forEachIndexed { index, offset ->
             val tile = state.bossTile.translate(offset.first, offset.second)
             spawnAdd(state, "npc.cata_boss_minion", tile, MINION_FACINGS[index])
@@ -214,6 +217,11 @@ constructor(
         deps.npcRepo.add(npc, Int.MAX_VALUE)
         manager.attachNpc(session.id, npc)
         state.ownedNpcs += npc
+        deps.worldRepo.spotanimMap(
+            SpotanimType(SUMMON_GRAPHIC.asRSCM(RSCMType.SPOTANIM)),
+            resolved,
+        )
+        deps.worldRepo.soundArea(resolved, SUMMON_SOUND, radius = SUMMON_SOUND_RADIUS)
     }
 
     fun onAddKilled(state: ArenaState, npc: Npc) {
@@ -223,9 +231,6 @@ constructor(
         if (npc.isVisType("npc.cata_boss_ankou")) state.ankouAlive = false
         if (state.minionsAlive <= 0 && state.boss.isSlotAssigned && state.boss.hitpoints > 0) {
             state.addsSpawned = false
-            deps.worldQueues.add(ADD_RESPAWN_TICKS) {
-                if (state.boss.isSlotAssigned && state.boss.hitpoints > 0) spawnAdds(state)
-            }
         }
     }
 
@@ -268,6 +273,7 @@ constructor(
     ) {
         var destroyed: Boolean = false
         var addsSpawned: Boolean = false
+        var addsSpawnedOnce: Boolean = false
         var minionsAlive: Int = 0
         var ankouAlive: Boolean = false
         val ownedNpcs: MutableList<Npc> = mutableListOf()
@@ -287,13 +293,15 @@ constructor(
         const val ALTAR_HITPOINTS = 100
         const val ALTAR_REDUCTION_DEMONBANE = 15
         const val ALTAR_REDUCTION_OTHER = 25
-        const val ALTAR_ACTIVE_TICKS = 120
-        const val ALTAR_COOLDOWN_TICKS = 60
-        const val ALTAR_CYCLE_TICKS = 30
+        const val ALTAR_COOLDOWN_TICKS = 100
+        const val ALTAR_TIMER_MIN = 50
+        const val ALTAR_TIMER_MAX = 129
         const val MINION_COUNT = 3
-        const val ADD_RESPAWN_TICKS = 40
-        const val ANKOU_DELAY_MIN = 7_500
-        const val ANKOU_DELAY_MAX = 10_000
+        const val ANKOU_DELAY_MIN = 25
+        const val ANKOU_DELAY_MAX = 75
+        const val SUMMON_GRAPHIC = "spotanim.smokepuff_large"
+        const val SUMMON_SOUND = "synth.smokepuff"
+        const val SUMMON_SOUND_RADIUS = 5
         val ANKOU_OFFSET = Pair(4, 4)
         val MINION_OFFSETS =
             listOf(Pair(-3, 2), Pair(-2, -4), Pair(-1, -5))
