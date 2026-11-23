@@ -151,11 +151,7 @@ constructor(
             flags[2],
             flags[3],
         )
-        if (flags.any { it == 1 }) {
-            player.ifOpenOverlay(INTERFACE_HUD, OVERLAY_HUD, eventBus)
-        } else {
-            player.ifCloseSub(INTERFACE_HUD, eventBus)
-        }
+        player.ifOpenOverlay(INTERFACE_HUD, OVERLAY_HUD, eventBus)
     }
 
     fun updateHudFor(npc: Npc, player: Player) {

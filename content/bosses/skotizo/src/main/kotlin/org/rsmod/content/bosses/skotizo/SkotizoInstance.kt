@@ -11,9 +11,11 @@ import org.rsmod.api.instances.InstanceArea
 import org.rsmod.api.instances.InstanceManager
 import org.rsmod.api.instances.InstanceScript
 import org.rsmod.api.player.hook.TeleportType
+import org.rsmod.api.player.midiSong
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.script.onOpLocU
 import org.rsmod.game.entity.Npc
+import org.rsmod.game.loc.BoundLocInfo
 import org.rsmod.game.map.Direction
 import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.ScriptContext
@@ -35,10 +37,10 @@ constructor(
     override fun ScriptContext.configure() {
         onEnterObject { mes("Use a dark totem on the altar to enter Skotizo's lair.") }
         onExitObject { defaultLeaveFlow() }
-        onOpLocU(CATACOMBS_ALTAR, DARK_TOTEM) { enterLair() }
+        onOpLocU(CATACOMBS_ALTAR, DARK_TOTEM) { enterLair(it.loc) }
     }
 
-    private suspend fun ProtectedAccess.enterLair() {
+    private suspend fun ProtectedAccess.enterLair(altar: BoundLocInfo) {
         if (manager.sessionForPlayer(player) != null) {
             mes("You are already in an instance.")
             return
@@ -63,8 +65,14 @@ constructor(
             mes("The lair is not available.")
             return
         }
+        deps.worldRepo.locAnim(altar, ALTAR_ACTIVATE_ANIM)
+        delay(1)
         player.anim(TELEPORT_ANIM)
         player.spotanim(TELEPORT_SPOTANIM)
+        deps.worldRepo.soundArea(player.coords, TELEPORT_SOUND, radius = TELEPORT_SOUND_RADIUS)
+        delay(2)
+        fadeOverlay(0, 0, 0, 255, FADE_DURATION)
+        delay(3)
         telejump(destination, TeleportType.Exempt)
         manager.finalizeEntry(player, session, worldClock.cycle)
 
@@ -81,10 +89,13 @@ constructor(
                 val npc = spawn(session, player, closedAltar(direction), tile, Direction.South)
                 Pair(npc, direction)
             }
-        @Suppress("UNCHECKED_CAST")
         val validAltars =
             altars.filter { it.first != null }.map { SkotizoArena.Altar(it.first!!, it.second) }
         arena.register(session.id, boss, bossTile, validAltars)
+        delay(1)
+        fadeOverlay(0, 255, 0, 0, FADE_DURATION)
+        player.midiSong(MUSIC, fadeOutDelay = 0, fadeOutSpeed = 60, fadeInDelay = 60, fadeInSpeed = 0)
+        delay(2)
         arena.updateHudFor(boss, player)
     }
 
@@ -119,6 +130,11 @@ constructor(
         const val BOSS_NPC = "npc.cata_boss"
         const val TELEPORT_ANIM = "seq.arceuus_necromancy_anim"
         const val TELEPORT_SPOTANIM = "spotanim.arceuus_teleport_spotanim"
+        const val ALTAR_ACTIVATE_ANIM = "seq.atar_spawn_and_die"
+        const val TELEPORT_SOUND = "synth.teleport_all"
+        const val MUSIC = "midi.darkly_altared"
+        const val TELEPORT_SOUND_RADIUS = 10
+        const val FADE_DURATION = 80
 
         const val ARENA_REGION = 9048
 
@@ -138,10 +154,10 @@ constructor(
 
         val ALTAR_TILES =
             listOf(
-                CoordGrid(2272, 5677, 0),
-                CoordGrid(2287, 5664, 0),
-                CoordGrid(2272, 5650, 0),
-                CoordGrid(2257, 5664, 0),
+                CoordGrid(2270, 5678, 0),
+                CoordGrid(2288, 5664, 0),
+                CoordGrid(2272, 5649, 0),
+                CoordGrid(2256, 5664, 0),
             )
 
         val ALTAR_DIRECTIONS =
