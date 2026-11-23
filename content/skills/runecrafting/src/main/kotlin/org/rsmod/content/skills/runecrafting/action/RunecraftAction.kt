@@ -7,6 +7,7 @@ import org.rsmod.api.player.stat.baseRunecraftingLvl
 import org.rsmod.api.stats.xpmod.XpModifiers
 import org.rsmod.api.table.ComboruneRecipeRow
 import org.rsmod.api.table.runecrafting.RunecraftingRunesRow
+import org.rsmod.content.skills.runecrafting.RunecraftCraftEvent
 import org.rsmod.content.skills.runecrafting.essencepouch.EssencePouch
 import org.rsmod.content.skills.runecrafting.items.BloodEssence
 import org.rsmod.content.skills.runecrafting.items.BloodEssence.applyBloodRuneBonus
@@ -163,6 +164,16 @@ object RunecraftAction {
             ouraniaAltar,
             produced,
         )
+        if (guardianEssCount > 0) {
+            publish(
+                RunecraftCraftEvent(
+                    player = player,
+                    rune = rune.output.internalName,
+                    guardianEssence = guardianEssCount,
+                    combination = false,
+                ),
+            )
+        }
     }
 
     private suspend fun ProtectedAccess.finishEssenceCraft(
@@ -347,6 +358,7 @@ object RunecraftAction {
         if (invDel(inv, "obj.soulrune", craftCount).failure) {
             return
         }
+        val guardianUsed = craftCount
 
         var totalRunes = applyBonus(craftCount)
         if (inv.contains("obj.scar_extract_scarred")) {
@@ -355,6 +367,14 @@ object RunecraftAction {
 
         invAdd(inv, aetherRune.output.internalName, totalRunes)
         advanceRunecraftingXp(craftCount * aetherRune.xp.toDouble(), xpMods)
+        publish(
+            RunecraftCraftEvent(
+                player = player,
+                rune = aetherRune.output.internalName,
+                guardianEssence = guardianUsed,
+                combination = true,
+            ),
+        )
     }
 
     private fun rollOuraniaRune(level: Int): RunecraftingRunesRow {
@@ -412,9 +432,11 @@ object RunecraftAction {
         if (!usingMagicImbue && invDel(inv, talisman.internalName, 1).failure) {
             return
         }
+        val guardianBefore = inv.count(GUARDIAN_ESSENCE)
         if (removePureLikeEssence(craftCount).not()) {
             return
         }
+        val guardianUsed = guardianBefore - inv.count(GUARDIAN_ESSENCE)
         val removedRunes = invDel(inv, input.internalName, craftCount)
         if (removedRunes.failure) {
             return
@@ -438,6 +460,16 @@ object RunecraftAction {
 
         if (wearingBinding) {
             consumeChargeAfterCombo()
+        }
+        if (guardianUsed > 0) {
+            publish(
+                RunecraftCraftEvent(
+                    player = player,
+                    rune = output.internalName,
+                    guardianEssence = guardianUsed,
+                    combination = true,
+                ),
+            )
         }
     }
 

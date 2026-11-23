@@ -55,6 +55,17 @@ object Music {
                 columnRSCM(1, "dbrow.music_restinpeace")
                 column(2, false)
             }
+
+            row("dbrow.music_modern_temple_of_the_eye") {
+                column(0, "temple_of_the_eye")
+                columnRSCM(
+                    1,
+                    "dbrow.music_temple_of_the_eye",
+                    "dbrow.music_gotr_prep",
+                    "dbrow.music_gotr_minigame",
+                )
+                column(2, false)
+            }
         }
 
     fun musicClassic() =

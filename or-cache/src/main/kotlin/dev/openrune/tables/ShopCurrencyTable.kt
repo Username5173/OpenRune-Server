@@ -45,5 +45,12 @@ object ShopCurrencyTable {
             column(PLURAL_NAME, "unidentified minerals")
             columnRSCM(OBJ, "obj.mguild_minerals")
         }
+
+        row("dbrow.shop_currency_abyssal_pearl") {
+            column(KEY, "currency.abyssal_pearl")
+            column(SINGULAR_NAME, "abyssal pearl")
+            column(PLURAL_NAME, "abyssal pearls")
+            columnRSCM(OBJ, "obj.abyssal_pearl")
+        }
     }
 }

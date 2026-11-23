@@ -1,0 +1,34 @@
+[[object]]
+id = "loc.gotr_essence_tier_1"
+inherit = "loc.gotr_essence_tier_1"
+contentGroup = "content.rock"
+
+[[object]]
+id = "loc.gotr_essence_tier_1b"
+inherit = "loc.gotr_essence_tier_1b"
+contentGroup = "content.rock"
+
+[[object]]
+id = "loc.gotr_essence_tier_1_large"
+inherit = "loc.gotr_essence_tier_1_large"
+contentGroup = "content.rock"
+
+[[object]]
+id = "loc.gotr_essence_tier_1_large_b"
+inherit = "loc.gotr_essence_tier_1_large_b"
+contentGroup = "content.rock"
+
+[[object]]
+id = "loc.gotr_essence_tier_2"
+inherit = "loc.gotr_essence_tier_2"
+contentGroup = "content.rock"
+
+[[object]]
+id = "loc.gotr_essence_tier_3"
+inherit = "loc.gotr_essence_tier_3"
+contentGroup = "content.rock"
+
+[[object]]
+id = "loc.gotr_fallen_guardian"
+inherit = "loc.gotr_fallen_guardian"
+contentGroup = "content.rock"

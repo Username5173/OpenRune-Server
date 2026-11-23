@@ -1,0 +1,21 @@
+[gamevals.varp]
+gotr_elemental_points = 63620
+gotr_catalytic_points = 63621
+gotr_total_searches = 63622
+
+[gamevals.currency]
+abyssal_pearl = 65532
+
+[gamevals.area]
+temple_of_the_eye = 32455
+
+[gamevals.queue]
+gotr_workbench_craft = 64950
+
+[gamevals.dbrow]
+music_modern_temple_of_the_eye = 59009
+mining_gotr_guardian_remains = 59200
+mining_gotr_large_guardian_remains = 59201
+mining_gotr_huge_guardian_remains = 59202
+mining_gotr_fallen_guardian = 59203
+shop_currency_abyssal_pearl = 59204

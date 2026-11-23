@@ -349,6 +349,80 @@ object Mining {
                 column(COL_CELESTIAL_RING, false)
             }
 
+            row("dbrow.mining_gotr_guardian_remains") {
+                columnRSCM(
+                    COL_ROCK_OBJECT,
+                    "loc.gotr_essence_tier_1",
+                    "loc.gotr_essence_tier_1b",
+                    "loc.gotr_essence_tier_1_large",
+                    "loc.gotr_essence_tier_1_large_b",
+                )
+                column(COL_LEVEL, 1)
+                column(COL_XP, 5)
+                columnRSCM(COL_ORE_ITEM, "obj.gotr_guardian_fragment")
+                column(COL_RESPAWN_CYCLES, 0)
+                column(COL_SUCCESS_RATE_LOW, 256)
+                column(COL_SUCCESS_RATE_HIGH, 256)
+                column(COL_DEPLETE_MECHANIC, 3)
+                column(COL_CLUE_BASE_CHANCE, 0)
+                column(COL_MINING_WALL, false)
+                column(COL_MINING_GLOVES, 0)
+                column(COL_VARROCK_ARMOUR, 1)
+                column(COL_MINING_CAPE, true)
+                column(COL_CELESTIAL_RING, true)
+            }
+
+            row("dbrow.mining_gotr_large_guardian_remains") {
+                columnRSCM(COL_ROCK_OBJECT, "loc.gotr_essence_tier_2")
+                column(COL_LEVEL, 1)
+                column(COL_XP, 5)
+                columnRSCM(COL_ORE_ITEM, "obj.gotr_guardian_fragment")
+                column(COL_RESPAWN_CYCLES, 0)
+                column(COL_SUCCESS_RATE_LOW, 256)
+                column(COL_SUCCESS_RATE_HIGH, 256)
+                column(COL_DEPLETE_MECHANIC, 3)
+                column(COL_CLUE_BASE_CHANCE, 0)
+                column(COL_MINING_WALL, false)
+                column(COL_MINING_GLOVES, 0)
+                column(COL_VARROCK_ARMOUR, 1)
+                column(COL_MINING_CAPE, true)
+                column(COL_CELESTIAL_RING, true)
+            }
+
+            row("dbrow.mining_gotr_huge_guardian_remains") {
+                columnRSCM(COL_ROCK_OBJECT, "loc.gotr_essence_tier_3")
+                column(COL_LEVEL, 1)
+                column(COL_XP, 5)
+                columnRSCM(COL_ORE_ITEM, "obj.gotr_guardian_essence")
+                column(COL_RESPAWN_CYCLES, 0)
+                column(COL_SUCCESS_RATE_LOW, 256)
+                column(COL_SUCCESS_RATE_HIGH, 256)
+                column(COL_DEPLETE_MECHANIC, 3)
+                column(COL_CLUE_BASE_CHANCE, 0)
+                column(COL_MINING_WALL, false)
+                column(COL_MINING_GLOVES, 0)
+                column(COL_VARROCK_ARMOUR, 1)
+                column(COL_MINING_CAPE, true)
+                column(COL_CELESTIAL_RING, true)
+            }
+
+            row("dbrow.mining_gotr_fallen_guardian") {
+                columnRSCM(COL_ROCK_OBJECT, "loc.gotr_fallen_guardian")
+                column(COL_LEVEL, 1)
+                column(COL_XP, 5)
+                columnRSCM(COL_ORE_ITEM, "obj.gotr_guardian_essence")
+                column(COL_RESPAWN_CYCLES, 0)
+                column(COL_SUCCESS_RATE_LOW, 256)
+                column(COL_SUCCESS_RATE_HIGH, 256)
+                column(COL_DEPLETE_MECHANIC, 3)
+                column(COL_CLUE_BASE_CHANCE, 0)
+                column(COL_MINING_WALL, false)
+                column(COL_MINING_GLOVES, 0)
+                column(COL_VARROCK_ARMOUR, 1)
+                column(COL_MINING_CAPE, true)
+                column(COL_CELESTIAL_RING, true)
+            }
+
             row("dbrow.mining_softclayrock") {
                 columnRSCM(COL_ROCK_OBJECT, "loc.softclayrock1", "loc.softclayrock2")
                 column(COL_LEVEL, 70)
