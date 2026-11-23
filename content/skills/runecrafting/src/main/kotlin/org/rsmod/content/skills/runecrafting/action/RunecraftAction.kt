@@ -169,6 +169,7 @@ object RunecraftAction {
                 RunecraftCraftEvent(
                     player = player,
                     rune = rune.output.internalName,
+                    altarRune = rune.output.internalName,
                     guardianEssence = guardianEssCount,
                     combination = false,
                 ),
@@ -371,6 +372,7 @@ object RunecraftAction {
             RunecraftCraftEvent(
                 player = player,
                 rune = aetherRune.output.internalName,
+                altarRune = "obj.cosmicrune",
                 guardianEssence = guardianUsed,
                 combination = true,
             ),
@@ -410,7 +412,11 @@ object RunecraftAction {
             else -> 1.0
         }
 
-    suspend fun ProtectedAccess.craftCombination(combo: ComboruneRecipeRow, xpMods: XpModifiers) {
+    suspend fun ProtectedAccess.craftCombination(
+        combo: ComboruneRecipeRow,
+        altarRune: String,
+        xpMods: XpModifiers,
+    ) {
         val output = combo.output ?: return
         val input = combo.input ?: return
         val talisman = combo.talisman ?: return
@@ -466,6 +472,7 @@ object RunecraftAction {
                 RunecraftCraftEvent(
                     player = player,
                     rune = output.internalName,
+                    altarRune = altarRune,
                     guardianEssence = guardianUsed,
                     combination = true,
                 ),

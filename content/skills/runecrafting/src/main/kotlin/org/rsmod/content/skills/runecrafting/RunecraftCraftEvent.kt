@@ -11,6 +11,7 @@ import org.rsmod.game.entity.Player
 public data class RunecraftCraftEvent(
     public val player: Player,
     public val rune: String,
+    public val altarRune: String,
     public val guardianEssence: Int,
     public val combination: Boolean,
 ) : UnboundEvent

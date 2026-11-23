@@ -39,7 +39,7 @@ class ComboEvents @Inject constructor(
                         }
 
                     if (selectedCombo != null) {
-                        craftCombination(selectedCombo, xpMods)
+                        craftCombination(selectedCombo, altar.rune.output.internalName, xpMods)
                         return@onOpLocU
                     }
 
@@ -49,7 +49,7 @@ class ComboEvents @Inject constructor(
                         return@onOpLocU
                     }
 
-                    craftCombination(matchingCombos.first(), xpMods)
+                    craftCombination(matchingCombos.first(), altar.rune.output.internalName, xpMods)
                 }
             }
         }
