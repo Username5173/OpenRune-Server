@@ -1,19 +1,31 @@
 package org.rsmod.content.minigames.gotr.scripts
 
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.types.MoveRestrict
+import dev.openrune.types.NpcMode
 import jakarta.inject.Inject
-import org.rsmod.api.player.dialogue.Dialogue
 import org.rsmod.api.player.dialogue.BaseMesAnims.neutral
+import org.rsmod.api.player.dialogue.Dialogue
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.script.onEvent
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.content.minigames.gotr.GotrGame
 import org.rsmod.content.minigames.gotr.GotrPhase
 import org.rsmod.game.entity.Npc
+import org.rsmod.game.entity.npc.NpcStateEvents
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
 internal class GotrGuardianScript @Inject constructor(private val game: GotrGame) : PluginScript() {
     override fun ScriptContext.startup() {
+        onEvent<NpcStateEvents.Spawn>(GREAT_GUARDIAN.asRSCM()) { makeStationary(npc) }
         onOpNpc1(GREAT_GUARDIAN) { interact(it.npc) }
+    }
+
+    private fun makeStationary(npc: Npc) {
+        npc.abortRoute()
+        npc.mode = NpcMode.None
+        npc.moveRestrict = MoveRestrict.NoMove
     }
 
     private suspend fun ProtectedAccess.interact(npc: Npc) {
