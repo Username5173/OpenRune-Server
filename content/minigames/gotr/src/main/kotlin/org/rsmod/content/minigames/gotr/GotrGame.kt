@@ -9,10 +9,12 @@ import java.util.IdentityHashMap
 import java.util.Locale
 import org.rsmod.api.config.constants
 import org.rsmod.api.player.midiJingle
+import org.rsmod.api.player.music.MusicPlayer
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.stat.baseRunecraftingLvl
 import org.rsmod.api.player.stat.statAdvance
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
+import org.rsmod.api.table.MusicRow
 import org.rsmod.api.random.GameRandom
 import org.rsmod.content.skills.runecrafting.essencepouch.EssencePouch
 import org.rsmod.game.MapClock
@@ -48,6 +50,7 @@ constructor(
     private val hud: GotrHud,
     private val collision: CollisionFlagMap,
     private val defence: GotrDefence,
+    private val musicPlayer: MusicPlayer,
 ) {
     var phase: GotrPhase = GotrPhase.IDLE
         private set
@@ -184,6 +187,7 @@ constructor(
 
         displayDirty = true
         hud.sync(player, hudState())
+        playTrack(currentTrack(), listOf(player))
         return GotrEnterResult.Allowed
     }
 
@@ -285,6 +289,7 @@ constructor(
         defence.reset()
         displayDirty = true
         broadcast("The rift will become active in 30 seconds.")
+        playTrack(TRACK_LOBBY, templePlayers())
     }
 
     private fun tickLobby() {
@@ -329,6 +334,7 @@ constructor(
         }
         broadcast("<col=ef1020>The rift becomes active!</col>")
         displayDirty = true
+        playTrack(TRACK_PREP, members)
     }
 
     private fun tickPreparation() {
@@ -354,6 +360,7 @@ constructor(
             broadcast("<col=ef1020>Creatures from the Abyss begin their attack!</col>")
         }
         displayDirty = true
+        playTrack(TRACK_ACTIVE, members)
     }
 
     private fun tickActive() {
@@ -706,6 +713,22 @@ constructor(
         }
     }
 
+    private fun playTrack(track: String, players: Iterable<Player>) {
+        val row = MusicRow.getRow(track)
+        for (player in players) {
+            musicPlayer.unlockAndPlay(player, row)
+        }
+    }
+
+    private fun currentTrack(): String =
+        when (phase) {
+            GotrPhase.LOBBY -> TRACK_LOBBY
+            GotrPhase.PREPARATION -> TRACK_PREP
+            GotrPhase.ACTIVE,
+            GotrPhase.CLOSING -> TRACK_ACTIVE
+            else -> TRACK_LOBBY
+        }
+
     fun forceJoin(player: Player) {
         PathingEntityCommon.telejump(player, collision, GotrRules.ARENA_ARRIVAL)
         if (phase == GotrPhase.IDLE) {
@@ -777,6 +800,9 @@ constructor(
 
     companion object {
         private const val PORTALS_STAY_OPEN_TICKS = 50
+        private const val TRACK_LOBBY = "dbrow.music_temple_of_the_eye"
+        private const val TRACK_PREP = "dbrow.music_gotr_prep"
+        private const val TRACK_ACTIVE = "dbrow.music_gotr_minigame"
 
         private const val WAIT_FOR_FINISH_MESSAGE =
             "It looks like the adventurers within are just finishing up. You must wait until " +
