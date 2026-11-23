@@ -50,6 +50,12 @@ internal class GotrPortalScript @Inject constructor(private val game: GotrGame) 
             mes("This rift is not currently active.")
             return
         }
+        if (STONE_TYPES.any { inv.contains(it) }) {
+            mesbox(
+                "You should feed the guardian stones to the Great Guardian before making more of them."
+            )
+            return
+        }
         val altarName = DISPLAY_NAMES.getValue(rune)
         val levelRequirement = LEVEL_REQUIREMENTS.getValue(rune)
         if (player.runecraftingLvl < levelRequirement) {
@@ -102,6 +108,14 @@ internal class GotrPortalScript @Inject constructor(private val game: GotrGame) 
 
     private companion object {
         const val BLOOD_EXIT_PORTAL = "loc.bloodtemple_exit_portal"
+
+        val STONE_TYPES =
+            listOf(
+                GotrGame.STONE_ELEMENTAL,
+                GotrGame.STONE_CATALYTIC,
+                GotrGame.STONE_POLYELEMENTAL,
+                GotrGame.STONE_POLYCATALYTIC,
+            )
 
         val PORTALS =
             mapOf(

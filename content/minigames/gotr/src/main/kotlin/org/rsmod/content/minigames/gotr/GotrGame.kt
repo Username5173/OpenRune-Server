@@ -602,6 +602,14 @@ constructor(
         val cleared = buildSet {
             add("obj.gotr_guardian_fragment".asRSCM(RSCMType.OBJ))
             add(EssencePouch.GUARDIAN_ESSENCE.asRSCM(RSCMType.OBJ))
+            add("obj.gotr_cell_uncharged".asRSCM(RSCMType.OBJ))
+            add(STONE_ELEMENTAL.asRSCM(RSCMType.OBJ))
+            add(STONE_CATALYTIC.asRSCM(RSCMType.OBJ))
+            add(STONE_POLYELEMENTAL.asRSCM(RSCMType.OBJ))
+            add(STONE_POLYCATALYTIC.asRSCM(RSCMType.OBJ))
+            for (cell in GotrDefenceRules.CELLS) {
+                add(cell.asRSCM(RSCMType.OBJ))
+            }
             for (rune in ELEMENTAL_RUNES + CATALYTIC_RUNES) {
                 val suffix = rune.removePrefix("obj.").removeSuffix("rune")
                 add("obj.gotr_portal_talisman_$suffix".asRSCM(RSCMType.OBJ))
