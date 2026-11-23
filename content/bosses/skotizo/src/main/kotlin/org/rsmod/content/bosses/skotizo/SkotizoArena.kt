@@ -35,9 +35,10 @@ constructor(
     fun register(
         sessionId: InstanceId,
         boss: Npc,
+        bossTile: CoordGrid,
         altars: List<Altar>,
     ) {
-        val state = ArenaState(sessionId, boss, altars.toMutableList())
+        val state = ArenaState(sessionId, boss, bossTile, altars.toMutableList())
         states[sessionId] = state
         scheduleAltarCycle(sessionId)
     }
@@ -70,14 +71,10 @@ constructor(
     fun activateAltar(state: ArenaState, altar: Altar, player: Player) {
         if (altar.active || altar.cooldownUntil > currentTick()) return
         altar.active = true
-        altar.activeUntil = currentTick() + ALTAR_ACTIVE_TICKS
-        altar.cooldownUntil = altar.activeUntil + ALTAR_COOLDOWN_TICKS
+        altar.activeUntil = 0
+        altar.cooldownUntil = currentTick() + ALTAR_COOLDOWN_TICKS
         swapAltar(altar, open = true)
         updateHud(state, player)
-        deps.worldQueues.add(ALTAR_ACTIVE_TICKS) {
-            if (!altar.active) return@add
-            deactivateAltar(state, altar)
-        }
     }
 
     fun deactivateAltar(state: ArenaState, altar: Altar) {
@@ -178,7 +175,7 @@ constructor(
         if (state.addsSpawned) return
         state.addsSpawned = true
         MINION_OFFSETS.forEachIndexed { index, offset ->
-            val tile = state.boss.coords.translate(offset.first, offset.second)
+            val tile = state.bossTile.translate(offset.first, offset.second)
             spawnAdd(state, "npc.cata_boss_minion", tile, MINION_FACINGS[index])
         }
         state.minionsAlive = MINION_COUNT
@@ -187,7 +184,7 @@ constructor(
     fun spawnAnkou(state: ArenaState) {
         if (state.ankouAlive || !state.addsSpawned) return
         state.ankouAlive = true
-        val tile = state.boss.coords.translate(ANKOU_OFFSET.first, ANKOU_OFFSET.second)
+        val tile = state.bossTile.translate(ANKOU_OFFSET.first, ANKOU_OFFSET.second)
         spawnAdd(state, "npc.cata_boss_ankou", tile, Direction.South)
     }
 
@@ -253,6 +250,7 @@ constructor(
     class ArenaState(
         val sessionId: InstanceId,
         val boss: Npc,
+        val bossTile: CoordGrid,
         val altars: MutableList<Altar>,
     ) {
         var addsSpawned: Boolean = false

@@ -67,7 +67,8 @@ constructor(
         telejump(destination, TeleportType.Exempt)
         manager.finalizeEntry(player, session, worldClock.cycle)
 
-        val boss = spawn(session, player, BOSS_NPC, BOSS_TILES[deps.random.of(BOSS_TILES.size)], Direction.South)
+        val bossTile = BOSS_TILES[deps.random.of(BOSS_TILES.size)]
+        val boss = spawn(session, player, BOSS_NPC, bossTile, Direction.South)
         if (boss == null) {
             mes("The lair is not available.")
             defaultLeaveFlow()
@@ -83,7 +84,7 @@ constructor(
         @Suppress("UNCHECKED_CAST")
         val validAltars =
             altars.filter { it.first != null }.map { SkotizoArena.Altar(it.first!!, it.second) }
-        arena.register(session.id, boss, validAltars)
+        arena.register(session.id, boss, bossTile, validAltars)
         arena.updateHudFor(boss, player)
     }
 
