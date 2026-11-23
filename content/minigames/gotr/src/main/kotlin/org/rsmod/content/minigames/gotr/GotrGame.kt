@@ -1,0 +1,745 @@
+package org.rsmod.content.minigames.gotr
+
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
+import jakarta.inject.Inject
+import jakarta.inject.Singleton
+import java.util.Collections
+import java.util.IdentityHashMap
+import java.util.Locale
+import org.rsmod.api.config.constants
+import org.rsmod.api.player.midiJingle
+import org.rsmod.api.player.output.mes
+import org.rsmod.api.player.stat.baseRunecraftingLvl
+import org.rsmod.api.player.stat.statAdvance
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
+import org.rsmod.api.random.GameRandom
+import org.rsmod.content.skills.runecrafting.essencepouch.EssencePouch
+import org.rsmod.game.MapClock
+import org.rsmod.game.entity.Player
+import org.rsmod.game.entity.PlayerList
+import org.rsmod.game.entity.util.PathingEntityCommon
+import org.rsmod.game.inv.InvObj
+import org.rsmod.map.CoordGrid
+import org.rsmod.routefinder.collision.CollisionFlagMap
+
+internal enum class GotrPhase {
+    IDLE,
+    LOBBY,
+    PREPARATION,
+    ACTIVE,
+    CLOSING,
+    ENDED,
+}
+
+internal sealed class GotrEnterResult {
+    data object Allowed : GotrEnterResult()
+
+    data class Denied(val message: String) : GotrEnterResult()
+}
+
+@Singleton
+internal class GotrGame
+@Inject
+constructor(
+    private val playerList: PlayerList,
+    private val mapClock: MapClock,
+    private val random: GameRandom,
+    private val hud: GotrHud,
+    private val collision: CollisionFlagMap,
+) {
+    var phase: GotrPhase = GotrPhase.IDLE
+        private set
+
+    var power: Double = 0.0
+        private set
+
+    var roundPlayers: Int = 1
+        private set
+
+    private val members: MutableSet<Player> =
+        Collections.newSetFromMap(IdentityHashMap<Player, Boolean>())
+    private val joinedThisRound: MutableSet<Player> =
+        Collections.newSetFromMap(IdentityHashMap<Player, Boolean>())
+
+    private var lobbyStart = 0
+    private var prepStart = 0
+    private var activeStart = 0
+    private var closingStart = 0
+    private var endedStart = 0
+    private var announcedPreparation = false
+    private var announcedAttack = false
+    private var intensified = false
+    private var barrierLocked = false
+    private var lastRoundFailed = false
+    private var lastRoundMembers = 0
+    private var currentElemental = ELEMENTAL_RUNES.first()
+    private var currentCatalytic = CATALYTIC_RUNES.first()
+    private var nextPortalRotation = 0
+    private var nextHugePortal = 0
+    private var hugePortalClose = 0
+    private var hugeDirection = 0
+    private var displayDirty = true
+
+    fun memberCount(): Int = members.size
+
+    fun target(): Int = GotrRules.targetFor(roundPlayers)
+
+    fun powerPercent(): Int {
+        val target = target()
+        if (target <= 0) {
+            return 0
+        }
+        return ((power / target) * 100).toInt().coerceIn(0, 100)
+    }
+
+    fun isMember(player: Player): Boolean = members.contains(player)
+
+    fun currentElementalRune(): String = currentElemental
+
+    fun currentCatalyticRune(): String = currentCatalytic
+
+    fun isPortalOpen(rune: String): Boolean {
+        if (!portalsAvailable()) {
+            return false
+        }
+        val symbol = if (rune.startsWith("obj.")) rune else "obj.${rune}rune"
+        return symbol == currentElemental || symbol == currentCatalytic
+    }
+
+    fun portalsAvailable(): Boolean =
+        when (phase) {
+            GotrPhase.ACTIVE -> mapClock.cycle >= nextPortalRotation
+            GotrPhase.CLOSING -> true
+            GotrPhase.ENDED -> mapClock.cycle - endedStart < PORTAL_CLOSE_TICKS
+            else -> false
+        }
+
+    fun portalTicksRemaining(): Int =
+        when (phase) {
+            GotrPhase.PREPARATION -> {
+                val elapsed = mapClock.cycle - prepStart
+                (GotrRules.PREPARATION_TICKS - elapsed - 1).coerceAtLeast(0)
+            }
+            GotrPhase.ACTIVE -> (nextPortalRotation - mapClock.cycle).coerceAtLeast(0)
+            else -> -1
+        }
+
+    fun hugePortalTicksRemaining(): Int =
+        if (hugePortalClose > mapClock.cycle) hugePortalClose - mapClock.cycle else -1
+
+    fun tryEnter(player: Player): GotrEnterResult {
+        if (members.contains(player)) {
+            return GotrEnterResult.Allowed
+        }
+        when (phase) {
+            GotrPhase.IDLE -> beginLobby()
+            GotrPhase.ENDED,
+            GotrPhase.CLOSING ->
+                return GotrEnterResult.Denied(WAIT_FOR_FINISH_MESSAGE)
+            GotrPhase.ACTIVE ->
+                return GotrEnterResult.Denied(ALREADY_GUARDED_MESSAGE)
+            GotrPhase.LOBBY,
+            GotrPhase.PREPARATION -> Unit
+        }
+        if (barrierLocked) {
+            return GotrEnterResult.Denied(BARRIER_LOCKED_MESSAGE)
+        }
+
+        members += player
+        if (joinedThisRound.add(player)) {
+            player.resetGotrRound()
+        }
+        player.gotrIsPlaying = true
+        player.gotrPlayerFinished = false
+
+        if (phase == GotrPhase.PREPARATION && members.size > roundPlayers) {
+            val oldTarget = target()
+            val fraction = if (oldTarget > 0) power / oldTarget else 0.0
+            roundPlayers = members.size
+            power = fraction * target()
+        }
+
+        displayDirty = true
+        hud.sync(player, hudState())
+        return GotrEnterResult.Allowed
+    }
+
+    fun leave(player: Player) {
+        if (!members.remove(player) && !player.gotrIsPlaying) {
+            hud.hideHud(player)
+            return
+        }
+        joinedThisRound.remove(player)
+        clearRoundItems(player)
+        player.gotrIsPlaying = false
+        player.gotrPlayerFinished = false
+        player.gotrMiningCount = 0
+        player.gotrElementalEarned = 0
+        player.gotrCatalyticEarned = 0
+        player.gotrPortalBottomVisible = false
+        hud.hideHud(player)
+        displayDirty = true
+    }
+
+    fun logout(player: Player) {
+        leave(player)
+    }
+
+    fun login(player: Player) {
+        leave(player)
+        if (GotrRules.isInArena(player.coords)) {
+            PathingEntityCommon.telejump(player, collision, GotrRules.LOBBY_ARRIVAL)
+        }
+    }
+
+    fun peekMessage(): String {
+        val count = if (roundPlayers > 0) roundPlayers else lastRoundMembers
+        return when (phase) {
+            GotrPhase.IDLE -> "The rift is currently dormant."
+            GotrPhase.LOBBY ->
+                if (lastRoundMembers > 0) {
+                    lastRoundMessage(count)
+                } else {
+                    "The rift will become active in ${(nextRoundTicks() * 0.6).toInt()} seconds."
+                }
+            GotrPhase.PREPARATION ->
+                "Creatures from the Abyss are coming through the rift. There were " +
+                    "$count adventurers inside when it opened. Great Guardian power: " +
+                    "${powerPercent()}%"
+            GotrPhase.ACTIVE ->
+                "The rift is wide open. Creatures are flooding through from the Abyss! There " +
+                    "were $count adventurers inside when it opened. Great Guardian power: " +
+                    "${powerPercent()}%"
+            GotrPhase.CLOSING -> "The Great Guardian is closing the rift."
+            GotrPhase.ENDED -> lastRoundMessage(count)
+        }
+    }
+
+    fun toggleBarrierLock(player: Player) {
+        barrierLocked = !barrierLocked
+        player.gotrTamaraLockOp = barrierLocked
+        player.mes(
+            if (barrierLocked) {
+                "You lock the barrier. Players can no longer join until the round ends."
+            } else {
+                "You unlock the barrier."
+            },
+        )
+    }
+
+    fun tick() {
+        if (phase == GotrPhase.IDLE) {
+            if (templePlayers().isEmpty()) {
+                return
+            }
+            beginLobby()
+        }
+        reconcileMembers()
+        when (phase) {
+            GotrPhase.LOBBY -> tickLobby()
+            GotrPhase.PREPARATION -> tickPreparation()
+            GotrPhase.ACTIVE -> tickActive()
+            GotrPhase.CLOSING -> tickClosing()
+            GotrPhase.ENDED -> tickEnded()
+            GotrPhase.IDLE -> Unit
+        }
+        syncDisplays()
+    }
+
+    private fun beginLobby() {
+        phase = GotrPhase.LOBBY
+        lobbyStart = mapClock.cycle
+        power = 0.0
+        currentElemental = ELEMENTAL_RUNES.first()
+        currentCatalytic = CATALYTIC_RUNES.first()
+        hugePortalClose = 0
+        hugeDirection = 0
+        barrierLocked = false
+        displayDirty = true
+        broadcast("The rift will become active in 30 seconds.")
+    }
+
+    private fun tickLobby() {
+        val elapsed = mapClock.cycle - lobbyStart
+        when (elapsed) {
+            34 -> broadcast("The rift will become active in 10 seconds.")
+            42 -> broadcast("The rift will become active in 5 seconds.")
+            47 -> broadcast("3...")
+            48 -> broadcast("2...")
+            49 -> broadcast("1...")
+        }
+        if (elapsed >= GotrRules.LOBBY_TICKS) {
+            beginPreparation()
+        }
+    }
+
+    private fun beginPreparation() {
+        if (members.isEmpty()) {
+            phase = GotrPhase.IDLE
+            return
+        }
+        phase = GotrPhase.PREPARATION
+        prepStart = mapClock.cycle
+        roundPlayers = members.size
+        power = target() / GotrRules.START_POWER_DIVISOR.toDouble()
+        announcedPreparation = false
+        announcedAttack = false
+        intensified = false
+        joinedThisRound.clear()
+        nextPortalRotation = prepStart + GotrRules.FIRST_PORTAL_TICKS
+        nextHugePortal = prepStart + GotrRules.FIRST_HUGE_PORTAL_TICKS
+        for (player in members) {
+            joinedThisRound += player
+            player.resetGotrRound()
+            player.gotrIsPlaying = true
+            hud.sync(player, hudState())
+        }
+        broadcast("<col=ef1020>The rift becomes active!</col>")
+        displayDirty = true
+    }
+
+    private fun tickPreparation() {
+        val elapsed = mapClock.cycle - prepStart
+        if (!announcedPreparation && elapsed >= 1) {
+            announcedPreparation = true
+            broadcast("Creatures from the Abyss will attack in 120 seconds.")
+        }
+        if (powerPercent() >= 100) {
+            beginClosing()
+            return
+        }
+        if (elapsed >= GotrRules.PREPARATION_TICKS) {
+            beginActive()
+        }
+    }
+
+    private fun beginActive() {
+        phase = GotrPhase.ACTIVE
+        activeStart = prepStart + GotrRules.PREPARATION_TICKS
+        if (!announcedAttack) {
+            announcedAttack = true
+            broadcast("<col=ef1020>Creatures from the Abyss begin their attack!</col>")
+        }
+        displayDirty = true
+    }
+
+    private fun tickActive() {
+        val elapsed = mapClock.cycle - activeStart
+        if (!announcedAttack && elapsed >= 0) {
+            announcedAttack = true
+            broadcast("<col=ef1020>Creatures from the Abyss begin their attack!</col>")
+        }
+        if (!intensified && powerPercent() >= GotrRules.INTENSIFY_PERCENT) {
+            intensified = true
+            broadcast(
+                "<col=ef1020>The rift burns intensely... More creatures from the Abyss are " +
+                    "emerging!</col>",
+            )
+        }
+        if (mapClock.cycle >= nextPortalRotation) {
+            rotatePortals()
+            nextPortalRotation = mapClock.cycle + GotrRules.PORTAL_ROTATION_TICKS
+        }
+        if (mapClock.cycle >= nextHugePortal) {
+            openHugePortal()
+            nextHugePortal = mapClock.cycle + GotrRules.HUGE_PORTAL_CADENCE_TICKS
+        }
+        if (hugePortalClose > 0 && mapClock.cycle >= hugePortalClose) {
+            hugePortalClose = 0
+            hugeDirection = 0
+        }
+        if (powerPercent() >= 100) {
+            beginClosing()
+            return
+        }
+        if (power <= 0.0) {
+            beginFailure()
+        }
+    }
+
+    private fun rotatePortals() {
+        currentElemental = random.pick(ELEMENTAL_RUNES.filter { it != currentElemental })
+        currentCatalytic = random.pick(CATALYTIC_RUNES.filter { it != currentCatalytic })
+        displayDirty = true
+    }
+
+    private fun openHugePortal() {
+        val portal = random.pick(HUGE_REMAINS_PORTALS)
+        hugeDirection = portal.second
+        hugePortalClose = mapClock.cycle + GotrRules.HUGE_PORTAL_OPEN_TICKS
+        broadcast(
+            "<col=ef1020>A portal to the huge guardian fragment mine has opened to the " +
+                "${DIRECTION_NAMES[portal.second]}!</col>",
+        )
+        displayDirty = true
+    }
+
+    private fun beginClosing() {
+        if (phase == GotrPhase.CLOSING || phase == GotrPhase.ENDED) {
+            return
+        }
+        phase = GotrPhase.CLOSING
+        closingStart = mapClock.cycle
+        power = target().toDouble()
+        broadcast("<col=229628>The Great Guardian is fully charged.</col>")
+        displayDirty = true
+    }
+
+    private fun tickClosing() {
+        if (mapClock.cycle - closingStart < GotrRules.CLOSING_TICKS) {
+            return
+        }
+        finishSuccess()
+    }
+
+    private fun finishSuccess() {
+        phase = GotrPhase.ENDED
+        endedStart = mapClock.cycle
+        lastRoundFailed = false
+        lastRoundMembers = roundPlayers
+        broadcast("<col=229628>The Great Guardian successfully closed the rift!</col>")
+        for (player in members) {
+            payout(player)
+            clearRoundItems(player)
+            player.gotrPlayerFinished = true
+            player.midiJingle("jingle.gotr_win_jingle")
+        }
+        displayDirty = true
+    }
+
+    private fun beginFailure() {
+        if (phase == GotrPhase.ENDED) {
+            return
+        }
+        phase = GotrPhase.ENDED
+        endedStart = mapClock.cycle
+        lastRoundFailed = true
+        lastRoundMembers = roundPlayers
+        power = 0.0
+        broadcast("<col=ef1020>The Great Guardian has been defeated!</col>")
+        for (player in members) {
+            clearRoundItems(player)
+            player.gotrElementalEarned = 0
+            player.gotrCatalyticEarned = 0
+            player.gotrPlayerFinished = true
+            player.midiJingle("jingle.gotr_lose_jingle")
+        }
+        displayDirty = true
+    }
+
+    private fun tickEnded() {
+        val elapsed = mapClock.cycle - endedStart
+        if (elapsed == PORTAL_CLOSE_TICKS) {
+            broadcast("The Portal Guardians close their rifts.")
+            displayDirty = true
+        }
+        if (elapsed >= GotrRules.ENDED_TICKS) {
+            if (templePlayers().isEmpty()) {
+                phase = GotrPhase.IDLE
+                return
+            }
+            beginLobby()
+        }
+    }
+
+    fun applyGuardianStone(player: Player, stoneObj: String): Boolean {
+        if (!members.contains(player) || phase == GotrPhase.ENDED || phase == GotrPhase.LOBBY) {
+            return false
+        }
+        val elemental = stoneObj == STONE_ELEMENTAL || stoneObj == STONE_POLYELEMENTAL
+        val catalytic = stoneObj == STONE_CATALYTIC || stoneObj == STONE_POLYCATALYTIC
+        if (!elemental && !catalytic) {
+            return false
+        }
+        val poly = stoneObj == STONE_POLYELEMENTAL || stoneObj == STONE_POLYCATALYTIC
+
+        player.statAdvance("stat.runecrafting", GotrRules.RC_XP_PER_STONE)
+        val runEnergyGain = constants.run_max_energy / 100
+        player.runEnergy = minOf(constants.run_max_energy, player.runEnergy + runEnergyGain)
+
+        val baseEnergy =
+            if (poly) GotrRules.POLY_ENERGY_PER_STONE else GotrRules.ENERGY_PER_STONE
+        awardEnergy(player, if (elemental) baseEnergy else 0, if (catalytic) baseEnergy else 0)
+        power = minOf(target().toDouble(), power + 1.0)
+        displayDirty = true
+        return true
+    }
+
+    fun finishGuardianFeed(player: Player) {
+        val specPercent = (player.vars["varp.sa_energy"] / 10).coerceIn(0, 100)
+        val bonusPercent = (1 + specPercent / 10).coerceIn(1, 11)
+        player.runEnergy =
+            minOf(
+                constants.run_max_energy,
+                player.runEnergy + constants.run_max_energy * bonusPercent / 100,
+            )
+    }
+
+    private fun awardEnergy(player: Player, elemental: Int, catalytic: Int) {
+        val oldElemental = player.gotrElementalEarned
+        val oldCatalytic = player.gotrCatalyticEarned
+        val totalCap =
+            if (player.worn.contains("obj.abyssal_lantern_yew")) {
+                GotrRules.TOTAL_ENERGY_CAP_YEW
+            } else {
+                GotrRules.TOTAL_ENERGY_CAP
+            }
+        val oldTotal = oldElemental + oldCatalytic
+        val remaining = (totalCap - oldTotal).coerceAtLeast(0)
+        val desiredElemental =
+            elemental.coerceIn(0, (GotrRules.PER_TYPE_ENERGY_CAP - oldElemental).coerceAtLeast(0))
+        val desiredCatalytic =
+            catalytic.coerceIn(0, (GotrRules.PER_TYPE_ENERGY_CAP - oldCatalytic).coerceAtLeast(0))
+        val elementalGain = minOf(desiredElemental, if (desiredCatalytic > 0) remaining / 2 else remaining)
+        val catalyticGain = minOf(desiredCatalytic, remaining - elementalGain)
+        player.gotrElementalEarned = oldElemental + elementalGain
+        player.gotrCatalyticEarned = oldCatalytic + catalyticGain
+        if (remaining > 0 && elementalGain + catalyticGain == remaining) {
+            player.mes(
+                "You are fully attuned with runic energy and cannot earn anymore until the rift " +
+                    "has been closed.",
+            )
+        }
+    }
+
+    private fun payout(player: Player) {
+        val elementalEnergy = player.gotrElementalEarned
+        val catalyticEnergy = player.gotrCatalyticEarned
+        val total = elementalEnergy + catalyticEnergy
+        if (total < GotrRules.PAYOUT_MIN_ENERGY) {
+            player.mes("You did not contribute enough to attune any elemental or catalytic energy.")
+            player.gotrElementalEarned = 0
+            player.gotrCatalyticEarned = 0
+            return
+        }
+
+        val riftsClosed = player.vars["varp.total_gotr_kills"] + 1
+        VarPlayerIntMapSetter.set(player, "varp.total_gotr_kills", riftsClosed)
+        val elementalPoints = GotrRules.pointsFor(elementalEnergy, random)
+        val catalyticPoints = GotrRules.pointsFor(catalyticEnergy, random)
+        player.gotrElementalPoints =
+            (player.gotrElementalPoints + elementalPoints).coerceIn(0, GotrRules.MAX_SEARCHES)
+        player.gotrCatalyticPoints =
+            (player.gotrCatalyticPoints + catalyticPoints).coerceIn(0, GotrRules.MAX_SEARCHES)
+
+        val xp = player.baseRunecraftingLvl * GotrRules.XP_PER_LEVEL_ON_CLOSE
+        player.statAdvance("stat.runecrafting", xp.toDouble())
+
+        player.mes("Amount of rifts you have closed: <col=ff0000>$riftsClosed</col>.")
+        player.mes(
+            "Elemental energy attuned: <col=ef1020>$elementalPoints</col>. Catalytic energy " +
+                "attuned: <col=ef1020>$catalyticPoints</col>.",
+        )
+        player.mes(
+            "Total elemental energy: <col=ef1020>${player.gotrElementalPoints}</col>. Total " +
+                "catalytic energy: <col=ef1020>${player.gotrCatalyticPoints}</col>.",
+        )
+        player.mes(
+            "You've been awarded ${"%,d".format(Locale.UK, xp)} bonus Runecraft XP for closing " +
+                "the rift.",
+        )
+
+        player.gotrElementalEarned = 0
+        player.gotrCatalyticEarned = 0
+    }
+
+    private fun clearRoundItems(player: Player) {
+        val cleared = buildSet {
+            add("obj.gotr_guardian_fragment".asRSCM(RSCMType.OBJ))
+            add(EssencePouch.GUARDIAN_ESSENCE.asRSCM(RSCMType.OBJ))
+            for (rune in ELEMENTAL_RUNES + CATALYTIC_RUNES) {
+                val suffix = rune.removePrefix("obj.").removeSuffix("rune")
+                add("obj.gotr_portal_talisman_$suffix".asRSCM(RSCMType.OBJ))
+            }
+        }
+        for (slot in player.inv.indices) {
+            val obj = player.inv[slot] ?: continue
+            if (obj.id in cleared) {
+                player.inv[slot] = null
+            }
+        }
+        EssencePouch.removeStoredForType(player, EssencePouch.GUARDIAN_ESSENCE, Int.MAX_VALUE)
+    }
+
+    private fun reconcileMembers() {
+        val online = playerList.toList()
+        for (player in members.toList()) {
+            if (online.none { it === player }) {
+                members.remove(player)
+                joinedThisRound.remove(player)
+                continue
+            }
+            if (!isPlayingArea(player.coords)) {
+                leave(player)
+            }
+        }
+    }
+
+    private fun isPlayingArea(coords: CoordGrid): Boolean =
+        GotrRules.isInTemple(coords) && coords.z >= GotrRules.ARENA_MIN_Z
+
+    private fun templePlayers(): List<Player> =
+        playerList.filter { GotrRules.isInTemple(it.coords) }
+
+    private fun nextRoundTicks(): Int =
+        when (phase) {
+            GotrPhase.LOBBY -> (GotrRules.LOBBY_TICKS - (mapClock.cycle - lobbyStart)).coerceAtLeast(0)
+            GotrPhase.ENDED -> (GotrRules.ENDED_TICKS - (mapClock.cycle - endedStart)).coerceAtLeast(0)
+            else -> 0
+        }
+
+    private fun lastRoundMessage(count: Int): String =
+        if (lastRoundFailed) {
+            "The adventurers within are recovering from guarding the rift. There were $count " +
+                "adventurers inside when the rift opened."
+        } else {
+            "The rift was successfully closed. There were $count adventurers inside when it " +
+                "opened."
+        }
+
+    private fun hudState(): GotrHudState =
+        GotrHudState(
+            power = power.toInt(),
+            maxPower = target(),
+            elementalRune = currentElemental.takeIf { portalsAvailable() },
+            catalyticRune = currentCatalytic.takeIf { portalsAvailable() },
+            guardianCount = 0,
+            guardianLimit = 10,
+            portalTicksRemaining = portalTicksRemaining(),
+            hugePortalDirection = hugeDirection,
+            hugePortalTicksRemaining = hugePortalTicksRemaining(),
+        )
+
+    private fun syncDisplays() {
+        if (!displayDirty && mapClock.cycle % 2 != 0) {
+            return
+        }
+        val state = hudState()
+        val sendHud = displayDirty || mapClock.cycle % 2 == 0
+        for (player in playerList) {
+            hud.syncAtmosphere(player, GotrRules.isInTemple(player.coords))
+            if (members.contains(player)) {
+                if (sendHud) {
+                    hud.sync(player, state)
+                }
+            } else {
+                hud.hideHud(player)
+            }
+        }
+        displayDirty = false
+    }
+
+    private fun broadcast(text: String) {
+        for (player in playerList) {
+            if (GotrRules.isInTemple(player.coords)) {
+                player.mes(text)
+            }
+        }
+    }
+
+    fun forceJoin(player: Player) {
+        PathingEntityCommon.telejump(player, collision, GotrRules.ARENA_ARRIVAL)
+        if (phase == GotrPhase.IDLE) {
+            beginLobby()
+        }
+        if (phase == GotrPhase.ENDED || phase == GotrPhase.CLOSING) {
+            phase = GotrPhase.IDLE
+            beginLobby()
+        }
+        val result = tryEnter(player)
+        if (result is GotrEnterResult.Denied) {
+            members += player
+            player.gotrIsPlaying = true
+            player.resetGotrRound()
+            displayDirty = true
+        }
+    }
+
+    fun forcePreparation() {
+        if (members.isEmpty()) {
+            return
+        }
+        if (phase == GotrPhase.IDLE) {
+            beginLobby()
+        }
+        beginPreparation()
+    }
+
+    fun forceActive() {
+        if (members.isEmpty()) {
+            return
+        }
+        if (phase != GotrPhase.PREPARATION) {
+            forcePreparation()
+        }
+        prepStart = mapClock.cycle - GotrRules.PREPARATION_TICKS
+        beginActive()
+        displayDirty = true
+    }
+
+    fun forceWin() {
+        if (members.isEmpty()) {
+            return
+        }
+        power = target().toDouble()
+        beginClosing()
+        displayDirty = true
+    }
+
+    fun forceFail() {
+        if (members.isEmpty()) {
+            return
+        }
+        beginFailure()
+        displayDirty = true
+    }
+
+    fun statusText(): String =
+        "phase=$phase power=${power.toInt()}/${target()} (${powerPercent()}%) " +
+            "members=${members.size} roundPlayers=$roundPlayers portalTicks=${portalTicksRemaining()}"
+
+    companion object {
+        private const val PORTAL_CLOSE_TICKS = 51
+
+        private const val WAIT_FOR_FINISH_MESSAGE =
+            "It looks like the adventurers within are just finishing up. You must wait until " +
+                "they are done to join."
+        private const val ALREADY_GUARDED_MESSAGE =
+            "It looks like the rift is already being guarded. You must wait until they are done " +
+                "to join."
+        private const val BARRIER_LOCKED_MESSAGE =
+            "The players on this world have selected to close the barrier once the rift opens " +
+                "which means they might not require additional help."
+
+        val ELEMENTAL_RUNES =
+            listOf("obj.airrune", "obj.waterrune", "obj.earthrune", "obj.firerune")
+        val CATALYTIC_RUNES =
+            listOf(
+                "obj.mindrune",
+                "obj.chaosrune",
+                "obj.deathrune",
+                "obj.bloodrune",
+                "obj.bodyrune",
+                "obj.cosmicrune",
+                "obj.naturerune",
+                "obj.lawrune",
+            )
+
+        const val STONE_ELEMENTAL = "obj.gotr_guardian_stone_elemental"
+        const val STONE_CATALYTIC = "obj.gotr_guardian_stone_catalytic"
+        const val STONE_POLYELEMENTAL = "obj.gotr_guardian_stone_polyelemental"
+        const val STONE_POLYCATALYTIC = "obj.gotr_guardian_stone_polycatalytic"
+
+        private val HUGE_REMAINS_PORTALS =
+            listOf(
+                CoordGrid(3627, 9503, 0) to 1,
+                CoordGrid(3627, 9493, 0) to 2,
+                CoordGrid(3615, 9487, 0) to 3,
+                CoordGrid(3603, 9493, 0) to 4,
+            )
+
+        private val DIRECTION_NAMES =
+            mapOf(1 to "east", 2 to "south east", 3 to "south", 4 to "south west")
+    }
+}
