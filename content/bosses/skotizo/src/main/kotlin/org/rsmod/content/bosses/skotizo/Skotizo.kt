@@ -35,7 +35,13 @@ constructor(
         }
 
     override fun ScriptContext.startup() {
-        BossCombat.register(this, spec, deps, onModifyHit = { onModifyHit(npc, hit) })
+        BossCombat.register(
+            this,
+            spec,
+            deps,
+            onModifyHit = { onModifyHit(npc, hit) },
+            onLethal = { npc -> arena.stateOf(npc)?.let(arena::destroy) },
+        )
         onEvent<NpcStateEvents.Delete> {
             if (npc.isVisType("npc.cata_boss_minion") || npc.isVisType("npc.cata_boss_ankou")) {
                 arena.stateOf(npc)?.let { state -> arena.onAddKilled(state, npc) }
