@@ -63,6 +63,8 @@ constructor(
             mes("The lair is not available.")
             return
         }
+        player.anim(TELEPORT_ANIM)
+        player.spotanim(TELEPORT_SPOTANIM)
         telejump(destination, TeleportType.Exempt)
         manager.finalizeEntry(player, session, worldClock.cycle)
 
@@ -115,6 +117,8 @@ constructor(
         const val CATACOMBS_ALTAR = "loc.cata_altar"
         const val DARK_TOTEM = "obj.cata_totem"
         const val BOSS_NPC = "npc.cata_boss"
+        const val TELEPORT_ANIM = "seq.arceuus_necromancy_anim"
+        const val TELEPORT_SPOTANIM = "spotanim.arceuus_teleport_spotanim"
 
         const val ARENA_REGION = 9048
 
