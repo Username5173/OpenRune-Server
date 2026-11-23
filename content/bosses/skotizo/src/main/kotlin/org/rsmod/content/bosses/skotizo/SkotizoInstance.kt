@@ -156,10 +156,10 @@ constructor(
 
         val ALTAR_TILES =
             listOf(
-                CoordGrid(2270, 5678, 0),
-                CoordGrid(2288, 5664, 0),
-                CoordGrid(2272, 5649, 0),
-                CoordGrid(2256, 5664, 0),
+                CoordGrid(2270, 5677, 0),
+                CoordGrid(2287, 5664, 0),
+                CoordGrid(2272, 5650, 0),
+                CoordGrid(2257, 5664, 0),
             )
 
         val ALTAR_DIRECTIONS =
