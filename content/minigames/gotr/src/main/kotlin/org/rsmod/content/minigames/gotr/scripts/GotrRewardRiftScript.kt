@@ -12,6 +12,7 @@ import org.rsmod.api.repo.obj.ObjRepository
 import org.rsmod.api.script.onOpLoc1
 import org.rsmod.api.script.onOpLoc2
 import org.rsmod.api.script.onOpLoc3
+import org.rsmod.content.interfaces.collectionlog.CollectionLog
 import org.rsmod.content.minigames.gotr.gotrCatalyticPoints
 import org.rsmod.content.minigames.gotr.gotrElementalPoints
 import org.rsmod.content.minigames.gotr.gotrTotalSearches
@@ -163,6 +164,7 @@ constructor(private val random: GameRandom, private val repo: ObjRepository) : P
     }
 
     private fun ProtectedAccess.give(obj: String, count: Int) {
+        CollectionLog.grant(player, obj, count)
         if (!player.invAddOrDrop(repo, obj, count)) {
             return
         }
