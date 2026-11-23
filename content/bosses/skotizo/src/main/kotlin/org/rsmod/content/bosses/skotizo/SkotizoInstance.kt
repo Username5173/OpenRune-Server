@@ -3,7 +3,6 @@ package org.rsmod.content.bosses.skotizo
 import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
-import dev.openrune.types.NpcMode
 import jakarta.inject.Inject
 import org.rsmod.api.bosses.runtime.BossDeps
 import org.rsmod.api.instances.BossInstanceRegistry
@@ -78,7 +77,6 @@ constructor(
             ALTAR_TILES.mapIndexed { index, tile ->
                 val direction = ALTAR_DIRECTIONS[index]
                 val npc = spawn(session, player, closedAltar(direction), tile, Direction.South)
-                npc?.mode = NpcMode.None
                 Pair(npc, direction)
             }
         @Suppress("UNCHECKED_CAST")

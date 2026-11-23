@@ -102,7 +102,6 @@ constructor(
         val type = ServerCacheManager.getNpc(target.asRSCM(RSCMType.NPC)) ?: return
         val replacement = Npc(type, old.coords)
         replacement.respawnDir = Direction.South
-        replacement.mode = NpcMode.None
         deps.npcRepo.add(replacement, Int.MAX_VALUE)
         val session = manager.sessionForId(stateSessionId(altar)) ?: return
         manager.attachNpc(session.id, replacement)
