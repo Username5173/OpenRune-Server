@@ -29,6 +29,8 @@ internal var Player.gotrTalismanToggleLaw by boolVarBit("varbit.gotr_talisman_to
 internal var Player.gotrTalismanToggleDeath by boolVarBit("varbit.gotr_talisman_toggle_death")
 internal var Player.gotrTalismanToggleBlood by boolVarBit("varbit.gotr_talisman_toggle_blood")
 internal var Player.gotrTamaraLockOp by boolVarBit("varbit.gotr_tamara_lock_op")
+internal var Player.gotrRingCharges by intVarBit("varbit.ring_of_the_elements_charges")
+internal var Player.gotrRingLastDestination by intVarBit("varbit.ring_of_elements_last_destination")
 
 internal fun Player.resetGotrRound() {
     gotrMiningCount = 0
