@@ -352,5 +352,23 @@ object InstanceSettingsTable {
             columnRSCM(ENTER_OBJECT, "loc.araxxor_boss_tunnel_multi")
             columnRSCM(EXIT_OBJECT, "loc.araxxor_cave_outer_tunnel_op_4")
         }
+
+        row("dbrow.instance_skotizo") {
+            column(KEY, "skotizo")
+            columnCoord(EXIT_COORD, CoordGrid(1663, 10047, 0))
+            columnCoord(ENTER_COORD, CoordGrid(2268, 5664, 0))
+            column(FEE, 0)
+            column(MAX_PLAYERS, 1)
+            column(TIME_LIMIT_MINUTES, 0)
+            column(GRACE_MINUTES, 10)
+            columnRSCM(BOSS_NPC, "npc.cata_boss")
+            column(BOSS_NAME, "Skotizo")
+            column(RECOMMENDED_COMBAT, 85, 110)
+            column(TEAM_SIZE, 1)
+            column(LOOT_MULTIPLIER, "x1.0")
+            column(DESCRIPTION, "A darkly altared demon beneath the Catacombs of Kourend.")
+            columnRSCM(ENTER_OBJECT, "loc.cata_altar")
+            columnRSCM(EXIT_OBJECT, "loc.cata_boss_exit_portal")
+        }
     }
 }
