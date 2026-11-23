@@ -4,7 +4,7 @@ import jakarta.inject.Inject
 import org.rsmod.api.player.hook.ItemTeleportCaster
 import org.rsmod.api.player.hook.TeleportType
 import org.rsmod.api.player.protect.ProtectedAccess
-import org.rsmod.api.script.onOpHeld2
+import org.rsmod.api.script.onOpHeld3
 import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
@@ -13,7 +13,7 @@ internal class GotrAmuletOfTheEyeScript @Inject constructor(private val caster: 
     PluginScript() {
     override fun ScriptContext.startup() {
         for (amulet in AMULETS) {
-            onOpHeld2(amulet) { teleport() }
+            onOpHeld3(amulet) { teleport() }
         }
     }
 

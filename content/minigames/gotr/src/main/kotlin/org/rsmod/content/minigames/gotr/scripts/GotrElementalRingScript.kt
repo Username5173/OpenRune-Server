@@ -7,7 +7,7 @@ import org.rsmod.api.player.hook.ItemTeleportCaster
 import org.rsmod.api.player.hook.TeleportType
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.protect.ProtectedAccess
-import org.rsmod.api.script.onOpHeld2
+import org.rsmod.api.script.onOpHeld3
 import org.rsmod.api.script.onOpHeldU
 import org.rsmod.content.minigames.gotr.gotrRingCharges
 import org.rsmod.content.minigames.gotr.gotrRingLastDestination
@@ -19,8 +19,8 @@ import org.rsmod.plugin.scripts.ScriptContext
 internal class GotrElementalRingScript @Inject constructor(private val caster: ItemTeleportCaster) :
     PluginScript() {
     override fun ScriptContext.startup() {
-        onOpHeld2(UNCHARGED) { openMenu(it.slot) }
-        onOpHeld2(CHARGED) { openMenu(it.slot) }
+        onOpHeld3(UNCHARGED) { openMenu(it.slot) }
+        onOpHeld3(CHARGED) { openMenu(it.slot) }
         for (rune in CHARGE_RUNES) {
             onOpHeldU(rune, UNCHARGED) { charge(it.secondSlot) }
             onOpHeldU(rune, CHARGED) { charge(it.secondSlot) }
