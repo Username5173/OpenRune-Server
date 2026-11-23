@@ -71,7 +71,7 @@ constructor(
         player.spotanim(TELEPORT_SPOTANIM)
         deps.worldRepo.soundArea(player.coords, TELEPORT_SOUND, radius = TELEPORT_SOUND_RADIUS)
         delay(2)
-        fadeOverlay(0, 0, 0, 255, FADE_DURATION)
+        fadeOverlay(0, 255, 0, 0, FADE_DURATION)
         delay(3)
         telejump(destination, TeleportType.Exempt)
         manager.finalizeEntry(player, session, worldClock.cycle)
@@ -93,7 +93,8 @@ constructor(
             altars.filter { it.first != null }.map { SkotizoArena.Altar(it.first!!, it.second) }
         arena.register(session.id, boss, bossTile, validAltars)
         delay(1)
-        fadeOverlay(0, 255, 0, 0, FADE_DURATION)
+        fadeOverlay(0, 0, 0, 255, FADE_DURATION)
+        closeFadeOverlay(cycles = FADE_CLOSE_CYCLES)
         player.midiSong(MUSIC, fadeOutDelay = 0, fadeOutSpeed = 60, fadeInDelay = 60, fadeInSpeed = 0)
         delay(2)
         arena.updateHudFor(boss, player)
@@ -135,6 +136,7 @@ constructor(
         const val MUSIC = "midi.darkly_altared"
         const val TELEPORT_SOUND_RADIUS = 10
         const val FADE_DURATION = 80
+        const val FADE_CLOSE_CYCLES = 2
 
         const val ARENA_REGION = 9048
 
