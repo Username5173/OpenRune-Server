@@ -30,6 +30,7 @@ import dev.openrune.gamevals.GameValMaxIdManifest
 import dev.openrune.gamevals.GameValProvider
 import dev.openrune.gamevals.GamevalDumper
 import dev.openrune.gamevals.GeneratedGameVals
+import dev.openrune.gamevals.PluginGamevalMerger
 import dev.openrune.impl.GameframeTable
 import dev.openrune.impl.Music
 import dev.openrune.map.packing.MapPackers
@@ -189,10 +190,12 @@ fun downloadRev(type: TaskType) {
 
     if (type == TaskType.FRESH_INSTALL) {
         freshInstall()
+        PluginGamevalMerger.merge(projectRoot)
         buildCache(TaskType.BUILD, force = true)
         return
     }
 
+    PluginGamevalMerger.merge(projectRoot)
     buildCache(type)
 }
 

@@ -42,6 +42,7 @@ tasks {
         classpath = sourceSets["main"].runtimeClasspath
         mainClass.set("dev.openrune.CacheToolsKt")
         args = listOf("BUILD")
+        notCompatibleWithConfigurationCache("Resolves content pack modules dynamically")
     }
 
     register("freshCache",JavaExec::class) {
@@ -51,6 +52,7 @@ tasks {
         classpath = sourceSets["main"].runtimeClasspath
         mainClass.set("dev.openrune.CacheToolsKt")
         args = listOf("FRESH_INSTALL")
+        notCompatibleWithConfigurationCache("Resolves content pack modules dynamically")
     }
 
     register<JavaExec>("exportBaseGamevals") {
