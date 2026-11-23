@@ -1311,7 +1311,6 @@
 [clientscript,poh_options_viewer_set]=1310
 [proc,tog_sidepanel_timer]=1311
 [clientscript,script1312]=1312
-[clientscript,cata_altar_update]=1313
 [clientscript,jar_of_darkness]=1314
 [clientscript,jar_of_darkness_update]=1315
 [proc,jar_of_darkness_update]=1316
@@ -7918,3 +7917,4 @@
 [clientscript,script7919]=7919
 [clientscript,script7920]=7920
 quest_policy_complete_set=45553
+cata_altar_update=1313

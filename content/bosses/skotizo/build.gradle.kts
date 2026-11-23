@@ -9,7 +9,6 @@ dependencies {
     implementation(projects.api.combat.combatCommons)
     implementation(projects.api.death)
     implementation(projects.api.instances)
-    implementation(projects.api.inv)
     implementation(projects.api.npc)
     implementation(projects.api.player)
     implementation(projects.api.playerOutput)
