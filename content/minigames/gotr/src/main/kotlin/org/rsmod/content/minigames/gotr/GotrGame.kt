@@ -470,7 +470,11 @@ constructor(
         defence.stopCreatures()
         broadcast("<col=229628>The Great Guardian successfully closed the rift!</col>")
         broadcast("The Portal Guardians will keep their rifts open for another 30 seconds.")
+        val summary =
+            "The rift was successfully closed. There were $roundPlayers adventurers inside " +
+                "when it opened."
         for (player in members) {
+            player.queue(SUMMARY_QUEUE, 1, summary)
             payout(player)
             clearRoundItems(player)
             player.gotrPlayerFinished = true
@@ -490,7 +494,11 @@ constructor(
         power = 0.0
         defence.stopCreatures()
         broadcast("<col=ef1020>The Great Guardian was defeated!</col>")
+        val summary =
+            "The adventurers within are recovering from guarding the rift. There were " +
+                "$roundPlayers adventurers inside when the rift opened."
         for (player in members) {
+            player.queue(SUMMARY_QUEUE, 1, summary)
             clearRoundItems(player)
             player.gotrElementalEarned = 0
             player.gotrCatalyticEarned = 0
@@ -844,6 +852,7 @@ constructor(
         private const val TRACK_LOBBY = "dbrow.music_temple_of_the_eye"
         private const val TRACK_PREP = "dbrow.music_gotr_prep"
         private const val TRACK_ACTIVE = "dbrow.music_gotr_minigame"
+        private const val SUMMARY_QUEUE = "queue.gotr_round_summary"
 
         private const val WAIT_FOR_FINISH_MESSAGE =
             "It looks like the adventurers within are just finishing up. You must wait until " +

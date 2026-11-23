@@ -11,6 +11,7 @@ temple_of_the_eye = 32455
 
 [gamevals.queue]
 gotr_workbench_craft = 64950
+gotr_round_summary = 64951
 
 [gamevals.dbrow]
 music_modern_temple_of_the_eye = 59009

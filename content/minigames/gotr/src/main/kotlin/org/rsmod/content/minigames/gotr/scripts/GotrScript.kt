@@ -5,6 +5,7 @@ import org.rsmod.api.game.process.GameLifecycle
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.script.onCommand
 import org.rsmod.api.script.onEvent
+import org.rsmod.api.script.onPlayerQueueWithArgs
 import org.rsmod.content.minigames.gotr.GotrGame
 import org.rsmod.game.cheat.Cheat
 import org.rsmod.game.entity.player.SessionStateEvent
@@ -16,6 +17,7 @@ internal class GotrScript @Inject constructor(private val game: GotrGame) : Plug
         onEvent<GameLifecycle.LateCycle> { game.tick() }
         onEvent<SessionStateEvent.Logout> { game.logout(player) }
         onEvent<SessionStateEvent.Login> { game.login(player) }
+        onPlayerQueueWithArgs<String>(SUMMARY_QUEUE) { mesbox(it.args) }
 
         onCommand("gotr") {
             desc = "Guardians of the Rift debug controls"
@@ -54,5 +56,9 @@ internal class GotrScript @Inject constructor(private val game: GotrGame) : Plug
             "status" -> player.mes("GOTR ${game.statusText()}")
             else -> player.mes("Usage: ::gotr join|start|prep|active|win|fail|status")
         }
+    }
+
+    private companion object {
+        const val SUMMARY_QUEUE = "queue.gotr_round_summary"
     }
 }
