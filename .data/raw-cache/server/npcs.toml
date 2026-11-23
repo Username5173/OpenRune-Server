@@ -16824,7 +16824,6 @@ inherit = "npc.nzone_agrith_naar_hard"
 id = "npc.cata_boss_altar_open_n"
 inherit = "npc.cata_boss_altar_open_n"
 wanderRange = 0
-moveRestrict = "NoMove"
 respawnRate = 100
 [npc.params]
 "param.demon"=1
@@ -16833,7 +16832,6 @@ respawnRate = 100
 id = "npc.cata_boss_altar_open_e"
 inherit = "npc.cata_boss_altar_open_e"
 wanderRange = 0
-moveRestrict = "NoMove"
 respawnRate = 100
 [npc.params]
 "param.demon"=1
@@ -16842,7 +16840,6 @@ respawnRate = 100
 id = "npc.cata_boss_altar_open_s"
 inherit = "npc.cata_boss_altar_open_s"
 wanderRange = 0
-moveRestrict = "NoMove"
 respawnRate = 100
 [npc.params]
 "param.demon"=1
@@ -16851,7 +16848,6 @@ respawnRate = 100
 id = "npc.cata_boss_altar_open_w"
 inherit = "npc.cata_boss_altar_open_w"
 wanderRange = 0
-moveRestrict = "NoMove"
 respawnRate = 100
 [npc.params]
 "param.demon"=1
@@ -16860,28 +16856,24 @@ respawnRate = 100
 id = "npc.cata_boss_altar_closed_n"
 inherit = "npc.cata_boss_altar_closed_n"
 wanderRange = 0
-moveRestrict = "NoMove"
 respawnRate = 100
 
 [[npc]]
 id = "npc.cata_boss_altar_closed_e"
 inherit = "npc.cata_boss_altar_closed_e"
 wanderRange = 0
-moveRestrict = "NoMove"
 respawnRate = 100
 
 [[npc]]
 id = "npc.cata_boss_altar_closed_s"
 inherit = "npc.cata_boss_altar_closed_s"
 wanderRange = 0
-moveRestrict = "NoMove"
 respawnRate = 100
 
 [[npc]]
 id = "npc.cata_boss_altar_closed_w"
 inherit = "npc.cata_boss_altar_closed_w"
 wanderRange = 0
-moveRestrict = "NoMove"
 respawnRate = 100
 
 [[npc]]
