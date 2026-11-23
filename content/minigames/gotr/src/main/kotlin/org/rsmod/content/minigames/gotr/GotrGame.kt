@@ -61,6 +61,7 @@ constructor(
         Collections.newSetFromMap(IdentityHashMap<Player, Boolean>())
     private val joinedThisRound: MutableSet<Player> =
         Collections.newSetFromMap(IdentityHashMap<Player, Boolean>())
+    private val altarVisits: MutableMap<Player, CoordGrid> = IdentityHashMap()
 
     private var lobbyStart = 0
     private var prepStart = 0
@@ -96,6 +97,25 @@ constructor(
     }
 
     fun isMember(player: Player): Boolean = members.contains(player)
+
+    fun visitAltar(player: Player, coords: CoordGrid) {
+        if (members.contains(player)) {
+            altarVisits[player] = coords
+        }
+    }
+
+    fun isOnAltarVisit(player: Player): Boolean = altarVisits.containsKey(player)
+
+    fun returnFromAltar(player: Player) {
+        if (altarVisits.remove(player) == null) {
+            return
+        }
+        val dest = random.pick(RETURN_LANDINGS)
+        PathingEntityCommon.telejump(player, collision, dest)
+        if (player.coords != dest) {
+            PathingEntityCommon.telejump(player, collision, GotrRules.ARENA_ARRIVAL)
+        }
+    }
 
     fun currentElementalRune(): String = currentElemental
 
@@ -167,6 +187,7 @@ constructor(
     }
 
     fun leave(player: Player) {
+        altarVisits.remove(player)
         if (!members.remove(player) && !player.gotrIsPlaying) {
             hud.hideHud(player)
             return
@@ -184,6 +205,9 @@ constructor(
     }
 
     fun logout(player: Player) {
+        if (altarVisits.remove(player) != null) {
+            PathingEntityCommon.telejump(player, collision, GotrRules.ARENA_ARRIVAL)
+        }
         leave(player)
     }
 
@@ -584,6 +608,9 @@ constructor(
                 joinedThisRound.remove(player)
                 continue
             }
+            if (altarVisits.containsKey(player)) {
+                continue
+            }
             if (!isPlayingArea(player.coords)) {
                 leave(player)
             }
@@ -762,6 +789,24 @@ constructor(
                 CoordGrid(3627, 9493, 0) to 2,
                 CoordGrid(3615, 9487, 0) to 3,
                 CoordGrid(3603, 9493, 0) to 4,
+            )
+
+        private val RETURN_LANDINGS =
+            listOf(
+                CoordGrid(3610, 9499, 0),
+                CoordGrid(3610, 9495, 0),
+                CoordGrid(3610, 9503, 0),
+                CoordGrid(3613, 9497, 0),
+                CoordGrid(3611, 9504, 0),
+                CoordGrid(3616, 9496, 0),
+                CoordGrid(3611, 9507, 0),
+                CoordGrid(3614, 9498, 0),
+                CoordGrid(3608, 9502, 0),
+                CoordGrid(3618, 9499, 0),
+                CoordGrid(3617, 9506, 0),
+                CoordGrid(3618, 9498, 0),
+                CoordGrid(3608, 9505, 0),
+                CoordGrid(3616, 9497, 0),
             )
 
         private val DIRECTION_NAMES =

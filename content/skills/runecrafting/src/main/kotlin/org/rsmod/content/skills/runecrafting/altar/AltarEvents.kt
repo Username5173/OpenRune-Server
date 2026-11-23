@@ -14,6 +14,7 @@ import org.rsmod.api.script.onOpLocU
 import org.rsmod.api.script.onPlayerLogin
 import org.rsmod.api.stats.xpmod.XpModifiers
 import org.rsmod.api.table.runecrafting.RunecraftingAltarsRow
+import org.rsmod.content.skills.runecrafting.RunecraftAltarExitEvent
 import org.rsmod.content.skills.runecrafting.action.RunecraftAction.craftOurania
 import org.rsmod.content.skills.runecrafting.action.RunecraftAction.craftRune
 import org.rsmod.map.CoordGrid
@@ -146,6 +147,11 @@ class AltarEvents @Inject constructor(
         val exitPortal = altar.exitPortal ?: return
         val exit = altar.exit ?: return
         onOpLoc1(exitPortal.internalName) {
+            val event = RunecraftAltarExitEvent(player, altar.rune.output.internalName)
+            publish(event)
+            if (event.cancelled) {
+                return@onOpLoc1
+            }
             mes("You step through the portal...", ChatType.Spam)
             telejump(exit)
             soundSynth("synth.teleport_all")
