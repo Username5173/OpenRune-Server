@@ -1,0 +1,154 @@
+package org.rsmod.content.bosses.skotizo
+
+import dev.openrune.ServerCacheManager
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
+import dev.openrune.types.NpcMode
+import jakarta.inject.Inject
+import org.rsmod.api.bosses.runtime.BossDeps
+import org.rsmod.api.instances.BossInstanceRegistry
+import org.rsmod.api.instances.InstanceAccess
+import org.rsmod.api.instances.InstanceArea
+import org.rsmod.api.instances.InstanceManager
+import org.rsmod.api.instances.InstanceScript
+import org.rsmod.api.player.hook.TeleportType
+import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.script.onOpLocU
+import org.rsmod.game.entity.Npc
+import org.rsmod.game.map.Direction
+import org.rsmod.map.CoordGrid
+import org.rsmod.plugin.scripts.ScriptContext
+
+class SkotizoInstance
+@Inject
+constructor(
+    registry: BossInstanceRegistry,
+    private val deps: BossDeps,
+    private val arena: SkotizoArena,
+) : InstanceScript(registry) {
+
+    override fun settingsRow(): String = "dbrow.instance_skotizo"
+
+    override fun area(): InstanceArea = INSTANCE
+
+    override fun destroyWhenEmpty(): Boolean = true
+
+    override fun ScriptContext.configure() {
+        onEnterObject { mes("Use a dark totem on the altar to enter Skotizo's lair.") }
+        onExitObject { defaultLeaveFlow() }
+        onOpLocU(CATACOMBS_ALTAR, DARK_TOTEM) { enterLair() }
+    }
+
+    private suspend fun ProtectedAccess.enterLair() {
+        if (manager.sessionForPlayer(player) != null) {
+            mes("You are already in an instance.")
+            return
+        }
+        if (invDel(inv, DARK_TOTEM, 1).failure) {
+            mes("You need a dark totem to enter.")
+            return
+        }
+        val result = manager.create(player, key, buildSpec(), InstanceAccess.Private, worldClock.cycle)
+        val session =
+            when (result) {
+                is InstanceManager.Result.Created -> result.session
+                is InstanceManager.Result.Joined -> result.session
+                is InstanceManager.Result.Failed -> {
+                    mes(result.reason)
+                    return
+                }
+            }
+        val entry = ENTRY_TILES[deps.random.of(ENTRY_TILES.size)]
+        val destination = manager.resolveCoord(session, entry)
+        if (destination == null) {
+            mes("The lair is not available.")
+            return
+        }
+        telejump(destination, TeleportType.Exempt)
+        manager.finalizeEntry(player, session, worldClock.cycle)
+
+        val boss = spawn(session, player, BOSS_NPC, BOSS_TILES[deps.random.of(BOSS_TILES.size)], Direction.South)
+        if (boss == null) {
+            mes("The lair is not available.")
+            defaultLeaveFlow()
+            return
+        }
+        val altars =
+            ALTAR_TILES.mapIndexed { index, tile ->
+                val direction = ALTAR_DIRECTIONS[index]
+                val npc = spawn(session, player, closedAltar(direction), tile, Direction.South)
+                npc?.mode = NpcMode.None
+                Pair(npc, direction)
+            }
+        @Suppress("UNCHECKED_CAST")
+        val validAltars =
+            altars.filter { it.first != null }.map { SkotizoArena.Altar(it.first!!, it.second) }
+        arena.register(session.id, boss, validAltars)
+        arena.updateHudFor(boss, player)
+    }
+
+    private fun spawn(
+        session: org.rsmod.api.instances.InstanceSession,
+        player: org.rsmod.game.entity.Player,
+        type: String,
+        tile: CoordGrid,
+        facing: Direction,
+    ): Npc? {
+        val resolved = manager.resolveCoord(session, tile) ?: return null
+        val npcType = ServerCacheManager.getNpc(type.asRSCM(RSCMType.NPC)) ?: return null
+        val npc = Npc(npcType, resolved)
+        npc.respawnDir = facing
+        npc.respawns = false
+        deps.npcRepo.add(npc, Int.MAX_VALUE)
+        if (!manager.registerSessionNpc(player, npc)) manager.attachNpc(session.id, npc)
+        return npc
+    }
+
+    private fun closedAltar(direction: SkotizoArena.AltarDirection): String =
+        when (direction) {
+            SkotizoArena.AltarDirection.NORTH -> "npc.cata_boss_altar_closed_n"
+            SkotizoArena.AltarDirection.EAST -> "npc.cata_boss_altar_closed_e"
+            SkotizoArena.AltarDirection.SOUTH -> "npc.cata_boss_altar_closed_s"
+            SkotizoArena.AltarDirection.WEST -> "npc.cata_boss_altar_closed_w"
+        }
+
+    private companion object {
+        const val CATACOMBS_ALTAR = "loc.cata_altar"
+        const val DARK_TOTEM = "obj.cata_totem"
+        const val BOSS_NPC = "npc.cata_boss"
+
+        const val ARENA_REGION = 9048
+
+        val ENTRY_TILES =
+            listOf(CoordGrid(2259, 5661, 0), CoordGrid(2277, 5671, 0))
+
+        val BOSS_TILES =
+            listOf(
+                CoordGrid(2261, 5664, 0),
+                CoordGrid(2268, 5652, 0),
+                CoordGrid(2274, 5652, 0),
+                CoordGrid(2272, 5660, 0),
+                CoordGrid(2278, 5657, 0),
+                CoordGrid(2270, 5664, 0),
+                CoordGrid(2262, 5671, 0),
+            )
+
+        val ALTAR_TILES =
+            listOf(
+                CoordGrid(2270, 5680, 0),
+                CoordGrid(2290, 5664, 0),
+                CoordGrid(2272, 5647, 0),
+                CoordGrid(2254, 5664, 0),
+            )
+
+        val ALTAR_DIRECTIONS =
+            listOf(
+                SkotizoArena.AltarDirection.NORTH,
+                SkotizoArena.AltarDirection.EAST,
+                SkotizoArena.AltarDirection.SOUTH,
+                SkotizoArena.AltarDirection.WEST,
+            )
+
+        val INSTANCE = InstanceArea.copyRegions(regionIds = listOf(ARENA_REGION))
+    }
+}
