@@ -35,6 +35,36 @@ internal object GotrRules {
     val ARENA_ARRIVAL: CoordGrid = CoordGrid(3615, 9484, 0)
     val BARRIER: CoordGrid = CoordGrid(3613, 9483, 0)
 
+    val ELEMENTAL_RUNES =
+        listOf("obj.airrune", "obj.waterrune", "obj.earthrune", "obj.firerune")
+    val CATALYTIC_RUNES =
+        listOf(
+            "obj.mindrune",
+            "obj.chaosrune",
+            "obj.deathrune",
+            "obj.bloodrune",
+            "obj.bodyrune",
+            "obj.cosmicrune",
+            "obj.naturerune",
+            "obj.lawrune",
+        )
+    val MEDIUM_ELEMENTAL_RUNES = listOf("obj.waterrune", "obj.earthrune", "obj.firerune")
+    val MEDIUM_CATALYTIC_RUNES =
+        listOf(
+            "obj.cosmicrune",
+            "obj.chaosrune",
+            "obj.naturerune",
+            "obj.lawrune",
+            "obj.deathrune",
+            "obj.bloodrune",
+        )
+
+    fun elementalPortalPool(rotation: Int): List<String> =
+        if (rotation < 2) MEDIUM_ELEMENTAL_RUNES else ELEMENTAL_RUNES
+
+    fun catalyticPortalPool(rotation: Int): List<String> =
+        if (rotation < 2) MEDIUM_CATALYTIC_RUNES else CATALYTIC_RUNES
+
     const val TEMPLE_MIN_X = 3584
     const val TEMPLE_MAX_X = 3647
     const val TEMPLE_MIN_Z = 9408

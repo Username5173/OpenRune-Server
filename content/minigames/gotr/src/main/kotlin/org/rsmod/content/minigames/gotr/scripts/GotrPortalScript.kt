@@ -7,12 +7,14 @@ import org.rsmod.api.invtx.invAdd
 import org.rsmod.api.invtx.invDel
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.stat.baseAgilityLvl
 import org.rsmod.api.player.stat.runecraftingLvl
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.script.onEvent
 import org.rsmod.api.script.onOpLoc1
 import org.rsmod.api.script.onOpLoc2
 import org.rsmod.content.minigames.gotr.GotrGame
+import org.rsmod.content.minigames.gotr.gotrPortalBottomVisible
 import org.rsmod.content.quest.manager.QuestRequirements
 import org.rsmod.content.skills.runecrafting.RunecraftAltarExitEvent
 import org.rsmod.map.CoordGrid
@@ -30,6 +32,10 @@ internal class GotrPortalScript @Inject constructor(private val game: GotrGame) 
                 game.returnFromAltar(player)
             }
         }
+        onOpLoc1(AGILITY_SHORTCUT_TOP) { climb(AGILITY_EAST_LANDING) }
+        onOpLoc1(AGILITY_SHORTCUT_BOTTOM) { climb(AGILITY_WEST_LANDING) }
+        onOpLoc1(HUGE_PORTAL_TOP) { enterHugeRemains() }
+        onOpLoc1(HUGE_PORTAL_BOTTOM) { leaveHugeRemains() }
         onEvent<RunecraftAltarExitEvent> {
             if (!game.isOnAltarVisit(player)) {
                 return@onEvent
@@ -106,8 +112,56 @@ internal class GotrPortalScript @Inject constructor(private val game: GotrGame) 
         )
     }
 
+    private fun ProtectedAccess.climb(destination: CoordGrid) {
+        if (player.baseAgilityLvl < AGILITY_REQUIREMENT) {
+            mes("You need an Agility level of $AGILITY_REQUIREMENT to use this shortcut.")
+            return
+        }
+        telejump(destination)
+    }
+
+    private suspend fun ProtectedAccess.enterHugeRemains() {
+        if (!game.isMember(player) || !game.isHugeRemainsPortalOpen()) {
+            return
+        }
+        delay(PORTAL_DELAY)
+        if (!game.isMember(player) || !game.isHugeRemainsPortalOpen()) {
+            return
+        }
+        player.gotrPortalBottomVisible = true
+        telejump(HUGE_REMAINS_LANDING)
+        if (player.coords != HUGE_REMAINS_LANDING) {
+            player.gotrPortalBottomVisible = false
+            return
+        }
+        spam(PORTAL_STEP_MESSAGE)
+    }
+
+    private suspend fun ProtectedAccess.leaveHugeRemains() {
+        if (!game.isMember(player) || !player.gotrPortalBottomVisible) {
+            return
+        }
+        delay(PORTAL_DELAY)
+        if (!game.isMember(player) || !player.gotrPortalBottomVisible) {
+            return
+        }
+        game.returnFromHugePortal(player)
+        spam(PORTAL_STEP_MESSAGE)
+    }
+
     private companion object {
         const val BLOOD_EXIT_PORTAL = "loc.bloodtemple_exit_portal"
+        const val AGILITY_SHORTCUT_TOP = "loc.gotr_agility_shortcut_top"
+        const val AGILITY_SHORTCUT_BOTTOM = "loc.gotr_agility_shortcut_bottom"
+        const val HUGE_PORTAL_TOP = "loc.gotr_agility_portal_top"
+        const val HUGE_PORTAL_BOTTOM = "loc.gotr_agility_portal_bottom_child"
+        const val AGILITY_REQUIREMENT = 56
+        const val PORTAL_DELAY = 3
+        const val PORTAL_STEP_MESSAGE =
+            "You step through the portal and find yourself in another part of the temple."
+        val HUGE_REMAINS_LANDING = CoordGrid(3592, 9503, 0)
+        val AGILITY_EAST_LANDING = CoordGrid(3637, 9503, 0)
+        val AGILITY_WEST_LANDING = CoordGrid(3633, 9503, 0)
 
         val STONE_TYPES =
             listOf(

@@ -51,6 +51,8 @@ constructor(
     private val collision: CollisionFlagMap,
     private val defence: GotrDefence,
     private val musicPlayer: MusicPlayer,
+    private val portalPresentation: GotrPortalPresentation,
+    private val hugePortal: GotrHugePortal,
 ) {
     var phase: GotrPhase = GotrPhase.IDLE
         private set
@@ -78,10 +80,11 @@ constructor(
     private var barrierLocked = false
     private var lastRoundFailed = false
     private var lastRoundMembers = 0
-    private var currentElemental = ELEMENTAL_RUNES.first()
-    private var currentCatalytic = CATALYTIC_RUNES.first()
+    private var currentElemental = GotrRules.ELEMENTAL_RUNES.first()
+    private var currentCatalytic = GotrRules.CATALYTIC_RUNES.first()
     private var portalPairAnnounced = false
     private var portalsOpen = false
+    private var portalRotations = 0
     private var nextPortalRotation = 0
     private var nextHugePortal = 0
     private var hugePortalClose = 0
@@ -152,6 +155,17 @@ constructor(
 
     fun hugePortalTicksRemaining(): Int =
         if (hugePortalClose > mapClock.cycle) hugePortalClose - mapClock.cycle else -1
+
+    fun isHugeRemainsPortalOpen(): Boolean = hugePortalClose > mapClock.cycle
+
+    fun returnFromHugePortal(player: Player) {
+        player.gotrPortalBottomVisible = false
+        val dest = random.pick(RETURN_LANDINGS)
+        PathingEntityCommon.telejump(player, collision, dest)
+        if (player.coords != dest) {
+            PathingEntityCommon.telejump(player, collision, GotrRules.ARENA_ARRIVAL)
+        }
+    }
 
     fun tryEnter(player: Player): GotrEnterResult {
         if (members.contains(player)) {
@@ -288,6 +302,7 @@ constructor(
         hugeDirection = 0
         barrierLocked = false
         defence.reset()
+        hugePortal.reset()
         for (player in templePlayers()) {
             clearCells(player)
         }
@@ -324,8 +339,9 @@ constructor(
         intensified = false
         portalsOpen = false
         portalPairAnnounced = false
-        currentElemental = ELEMENTAL_RUNES.first()
-        currentCatalytic = CATALYTIC_RUNES.first()
+        portalRotations = 0
+        currentElemental = GotrRules.ELEMENTAL_RUNES.first()
+        currentCatalytic = GotrRules.CATALYTIC_RUNES.first()
         joinedThisRound.clear()
         defence.beginRound()
         nextPortalRotation = prepStart + GotrRules.FIRST_PORTAL_TICKS
@@ -406,8 +422,11 @@ constructor(
     }
 
     private fun openPortalPair() {
-        currentElemental = random.pick(ELEMENTAL_RUNES.filter { it != currentElemental })
-        currentCatalytic = random.pick(CATALYTIC_RUNES.filter { it != currentCatalytic })
+        val elementalPool = GotrRules.elementalPortalPool(portalRotations)
+        val catalyticPool = GotrRules.catalyticPortalPool(portalRotations)
+        currentElemental = random.pick(elementalPool.filter { it != currentElemental })
+        currentCatalytic = random.pick(catalyticPool.filter { it != currentCatalytic })
+        portalRotations++
         portalPairAnnounced = true
         portalsOpen = true
         displayDirty = true
@@ -417,6 +436,7 @@ constructor(
         val portal = random.pick(HUGE_REMAINS_PORTALS)
         hugeDirection = portal.second
         hugePortalClose = mapClock.cycle + GotrRules.HUGE_PORTAL_OPEN_TICKS
+        hugePortal.open(portal.first)
         broadcast(
             "<col=ef1020>A portal to the huge guardian fragment mine has opened to the " +
                 "${DIRECTION_NAMES[portal.second]}!</col>",
@@ -617,7 +637,7 @@ constructor(
             add(STONE_CATALYTIC.asRSCM(RSCMType.OBJ))
             add(STONE_POLYELEMENTAL.asRSCM(RSCMType.OBJ))
             add(STONE_POLYCATALYTIC.asRSCM(RSCMType.OBJ))
-            for (rune in ELEMENTAL_RUNES + CATALYTIC_RUNES) {
+            for (rune in GotrRules.ELEMENTAL_RUNES + GotrRules.CATALYTIC_RUNES) {
                 val suffix = rune.removePrefix("obj.").removeSuffix("rune")
                 add("obj.gotr_portal_talisman_$suffix".asRSCM(RSCMType.OBJ))
             }
@@ -705,6 +725,12 @@ constructor(
         if (!displayDirty && mapClock.cycle % 2 != 0) {
             return
         }
+        portalPresentation.sync(
+            currentElemental,
+            currentCatalytic,
+            portalsAvailable(),
+            mapClock.cycle,
+        )
         val state = hudState()
         val sendHud = displayDirty || mapClock.cycle % 2 == 0
         for (player in playerList) {
@@ -828,20 +854,6 @@ constructor(
         private const val BARRIER_LOCKED_MESSAGE =
             "The players on this world have selected to close the barrier once the rift opens " +
                 "which means they might not require additional help."
-
-        val ELEMENTAL_RUNES =
-            listOf("obj.airrune", "obj.waterrune", "obj.earthrune", "obj.firerune")
-        val CATALYTIC_RUNES =
-            listOf(
-                "obj.mindrune",
-                "obj.chaosrune",
-                "obj.deathrune",
-                "obj.bloodrune",
-                "obj.bodyrune",
-                "obj.cosmicrune",
-                "obj.naturerune",
-                "obj.lawrune",
-            )
 
         const val STONE_ELEMENTAL = "obj.gotr_guardian_stone_elemental"
         const val STONE_CATALYTIC = "obj.gotr_guardian_stone_catalytic"

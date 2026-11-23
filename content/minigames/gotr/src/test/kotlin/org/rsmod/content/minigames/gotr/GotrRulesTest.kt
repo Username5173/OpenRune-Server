@@ -45,6 +45,16 @@ class GotrRulesTest {
         assertEquals(CoordGrid(3613, 9481, 0), GotrRules.barrierExit(CoordGrid(3613, 9484, 0)))
     }
 
+    @Test
+    fun `first two portal rotations exclude weak altars`() {
+        assertEquals(GotrRules.MEDIUM_ELEMENTAL_RUNES, GotrRules.elementalPortalPool(0))
+        assertEquals(GotrRules.MEDIUM_ELEMENTAL_RUNES, GotrRules.elementalPortalPool(1))
+        assertEquals(GotrRules.ELEMENTAL_RUNES, GotrRules.elementalPortalPool(2))
+        assertFalse("obj.airrune" in GotrRules.elementalPortalPool(1))
+        assertFalse("obj.mindrune" in GotrRules.catalyticPortalPool(1))
+        assertFalse("obj.bodyrune" in GotrRules.catalyticPortalPool(1))
+    }
+
     private fun fixedRoll(value: Int): GameRandom =
         object : GameRandom {
             override fun of(maxExclusive: Int): Int = value.coerceIn(0, maxExclusive - 1)
