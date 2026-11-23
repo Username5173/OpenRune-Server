@@ -60,10 +60,8 @@ constructor(
     fun damageReduction(state: ArenaState, hit: HitBuilder): Int {
         val active = state.altars.count { it.active }
         if (active == 0) return 100
-        val perAltar =
-            if (isArclightOrEmberlight(hit.righthandType())) ALTAR_REDUCTION_DEMONBANE
-            else ALTAR_REDUCTION_OTHER
-        return (100 - active * perAltar).coerceAtLeast(0)
+        val demonbane = isArclightOrEmberlight(hit.righthandType())
+        return reductionPercent(active, demonbane)
     }
 
     private fun isArclightOrEmberlight(weapon: ItemServerType?): Boolean =
@@ -263,7 +261,16 @@ constructor(
         val ownedNpcs: MutableList<Npc> = mutableListOf()
     }
 
-    private companion object {
+    companion object {
+        fun reductionPercent(
+            activeAltars: Int,
+            demonbane: Boolean,
+        ): Int {
+            val perAltar =
+                if (demonbane) ALTAR_REDUCTION_DEMONBANE else ALTAR_REDUCTION_OTHER
+            return (100 - activeAltars * perAltar).coerceAtLeast(0)
+        }
+
         const val ALTAR_COUNT = 4
         const val ALTAR_HITPOINTS = 100
         const val ALTAR_REDUCTION_DEMONBANE = 15
