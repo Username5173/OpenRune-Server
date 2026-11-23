@@ -47,6 +47,7 @@ constructor(
     private val random: GameRandom,
     private val hud: GotrHud,
     private val collision: CollisionFlagMap,
+    private val defence: GotrDefence,
 ) {
     var phase: GotrPhase = GotrPhase.IDLE
         private set
@@ -281,6 +282,7 @@ constructor(
         hugePortalClose = 0
         hugeDirection = 0
         barrierLocked = false
+        defence.reset()
         displayDirty = true
         broadcast("The rift will become active in 30 seconds.")
     }
@@ -512,6 +514,13 @@ constructor(
                 constants.run_max_energy,
                 player.runEnergy + constants.run_max_energy * bonusPercent / 100,
             )
+    }
+
+    fun rewardCell(player: Player, elemental: Int, catalytic: Int, xp: Double) {
+        awardEnergy(player, elemental, catalytic)
+        if (xp > 0) {
+            player.statAdvance("stat.runecrafting", xp)
+        }
     }
 
     private fun awardEnergy(player: Player, elemental: Int, catalytic: Int) {
