@@ -78,6 +78,15 @@ constructor(
         altar.cooldownUntil = currentTick() + ALTAR_COOLDOWN_TICKS
         swapAltar(altar, open = true)
         updateHud(state, player)
+        scheduleAnkou(state)
+    }
+
+    private fun scheduleAnkou(state: ArenaState) {
+        deps.worldQueues.add(deps.random.of(ANKOU_DELAY_MIN, ANKOU_DELAY_MAX)) {
+            if (state.destroyed || state.ankouAlive) return@add
+            if (!state.altars.any { it.active }) return@add
+            spawnAnkou(state)
+        }
     }
 
     fun deactivateAltar(state: ArenaState, altar: Altar) {
@@ -283,6 +292,8 @@ constructor(
         const val ALTAR_CYCLE_TICKS = 30
         const val MINION_COUNT = 3
         const val ADD_RESPAWN_TICKS = 40
+        const val ANKOU_DELAY_MIN = 7_500
+        const val ANKOU_DELAY_MAX = 10_000
         val ANKOU_OFFSET = Pair(4, 4)
         val MINION_OFFSETS =
             listOf(Pair(-3, 2), Pair(-2, -4), Pair(-1, -5))
