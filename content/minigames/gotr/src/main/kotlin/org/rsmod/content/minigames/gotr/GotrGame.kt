@@ -199,6 +199,7 @@ constructor(
         }
         joinedThisRound.remove(player)
         clearRoundItems(player)
+        clearCells(player)
         player.gotrIsPlaying = false
         player.gotrPlayerFinished = false
         player.gotrMiningCount = 0
@@ -287,6 +288,9 @@ constructor(
         hugeDirection = 0
         barrierLocked = false
         defence.reset()
+        for (player in templePlayers()) {
+            clearCells(player)
+        }
         displayDirty = true
         broadcast("The rift will become active in 30 seconds.")
         playTrack(TRACK_LOBBY, templePlayers())
@@ -388,7 +392,7 @@ constructor(
             hugePortalClose = 0
             hugeDirection = 0
         }
-        val damage = defence.tick(elapsed, powerPercent(), members.size)
+        val damage = defence.tick(elapsed, powerPercent(), members.size, ::broadcast)
         if (damage > 0) {
             power = (power - damage).coerceAtLeast(0.0)
         }
@@ -609,14 +613,10 @@ constructor(
         val cleared = buildSet {
             add("obj.gotr_guardian_fragment".asRSCM(RSCMType.OBJ))
             add(EssencePouch.GUARDIAN_ESSENCE.asRSCM(RSCMType.OBJ))
-            add("obj.gotr_cell_uncharged".asRSCM(RSCMType.OBJ))
             add(STONE_ELEMENTAL.asRSCM(RSCMType.OBJ))
             add(STONE_CATALYTIC.asRSCM(RSCMType.OBJ))
             add(STONE_POLYELEMENTAL.asRSCM(RSCMType.OBJ))
             add(STONE_POLYCATALYTIC.asRSCM(RSCMType.OBJ))
-            for (cell in GotrDefenceRules.CELLS) {
-                add(cell.asRSCM(RSCMType.OBJ))
-            }
             for (rune in ELEMENTAL_RUNES + CATALYTIC_RUNES) {
                 val suffix = rune.removePrefix("obj.").removeSuffix("rune")
                 add("obj.gotr_portal_talisman_$suffix".asRSCM(RSCMType.OBJ))
@@ -629,6 +629,21 @@ constructor(
             }
         }
         EssencePouch.removeStoredForType(player, EssencePouch.GUARDIAN_ESSENCE, Int.MAX_VALUE)
+    }
+
+    private fun clearCells(player: Player) {
+        val cleared = buildSet {
+            add("obj.gotr_cell_uncharged".asRSCM(RSCMType.OBJ))
+            for (cell in GotrDefenceRules.CELLS) {
+                add(cell.asRSCM(RSCMType.OBJ))
+            }
+        }
+        for (slot in player.inv.indices) {
+            val obj = player.inv[slot] ?: continue
+            if (obj.id in cleared) {
+                player.inv[slot] = null
+            }
+        }
     }
 
     private fun reconcileMembers() {

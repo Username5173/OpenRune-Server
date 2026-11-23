@@ -39,6 +39,7 @@ constructor(
     private var nextWave = 0
     private var intensified = false
     private var running = false
+    private var broadcast: ((String) -> Unit)? = null
 
     fun guardianCount(): Int = guardians.count { it.hp > 0 }
 
@@ -77,7 +78,21 @@ constructor(
         }
     }
 
-    fun tick(elapsedActiveTicks: Int, powerPercent: Int, memberCount: Int): Int {
+    fun tick(
+        elapsedActiveTicks: Int,
+        powerPercent: Int,
+        memberCount: Int,
+        broadcast: (String) -> Unit,
+    ): Int {
+        this.broadcast = broadcast
+        try {
+            return tick(elapsedActiveTicks, powerPercent, memberCount)
+        } finally {
+            this.broadcast = null
+        }
+    }
+
+    private fun tick(elapsedActiveTicks: Int, powerPercent: Int, memberCount: Int): Int {
         if (!running || memberCount <= 0) {
             return 0
         }
@@ -113,10 +128,12 @@ constructor(
                 fight(creature, retaliation)
                 continue
             }
+            val greatDistance = great?.let { distance(creature.npc, it) } ?: Int.MAX_VALUE
+            val clearToGreat = great != null && (inRange(creature, great) || clearApproach(creature.npc, great))
             val barrier =
                 barriers.values
                     .asSequence()
-                    .filter { it.tier > 0 }
+                    .filter { it.tier > 0 && !clearToGreat }
                     .map {
                         it to
                             rectangleDistance(
@@ -128,6 +145,7 @@ constructor(
                                 it.site.size,
                             )
                     }
+                    .filter { (_, distance) -> distance < greatDistance }
                     .minByOrNull { (_, distance) -> distance }
                     ?.first
             if (barrier != null) {
@@ -311,12 +329,36 @@ constructor(
         barrier.carrier = null
         barrier.tier = 0
         barrier.broken = true
+        broadcast?.invoke("<col=ef1020>A barrier has been destroyed!</col>")
         replaceTile(barrier, "loc.gotr_cell_tile_broken_repairable")
     }
 
     private fun inRange(fighter: Fighter, target: Npc): Boolean =
         distance(fighter.npc, target) <= fighter.range &&
             (fighter.range == 1 || ray.hasLineOfSight(fighter.npc.coords, target.coords))
+
+    private fun clearApproach(source: Npc, target: Npc): Boolean {
+        val x =
+            when {
+                source.coords.x + source.size <= target.coords.x -> target.coords.x - source.size
+                source.coords.x >= target.coords.x + target.size -> target.coords.x + target.size
+                else -> source.coords.x
+            }
+        val z =
+            when {
+                source.coords.z + source.size <= target.coords.z -> target.coords.z - source.size
+                source.coords.z >= target.coords.z + target.size -> target.coords.z + target.size
+                else -> source.coords.z
+            }
+        return ray.hasLineOfWalk(
+            source.coords,
+            CoordGrid(x, z, source.coords.level),
+            srcWidth = source.size,
+            srcLength = source.size,
+            destWidth = source.size,
+            destLength = source.size,
+        )
+    }
 
     private fun distance(a: Npc, b: Npc): Int =
         rectangleDistance(a.coords.x, a.coords.z, a.size, b.coords.x, b.coords.z, b.size)
@@ -344,6 +386,15 @@ constructor(
         fighter.npc.abortRoute()
         fighter.npc.anim(fighter.species?.death ?: "seq.rift_guardian_death")
         fighter.npc.lifecycleDelCycle = clock.cycle + 4
+        if (fighter.species == null) {
+            locs.add(
+                fighter.npc.coords,
+                FALLEN_GUARDIAN,
+                FALLEN_GUARDIAN_TICKS,
+                LocAngle.North,
+                LocShape.CentrepieceStraight,
+            )
+        }
     }
 
     private fun spawnNpc(symbol: String, coords: CoordGrid): Npc {
@@ -479,6 +530,8 @@ constructor(
 
     private companion object {
         const val INACTIVE_TILE = "loc.gotr_cell_tile_inactive"
+        const val FALLEN_GUARDIAN = "loc.gotr_fallen_guardian"
+        const val FALLEN_GUARDIAN_TICKS = 28
         val GREAT_GUARDIAN_TILE = CoordGrid(3613, 9501, 0)
 
         val ELEMENTAL_GUARDIANS =
