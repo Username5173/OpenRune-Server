@@ -20,6 +20,9 @@ import org.rsmod.events.EventBus
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.hit.HitBuilder
+import org.rsmod.game.loc.LocAngle
+import org.rsmod.game.loc.LocInfo
+import org.rsmod.game.loc.LocShape
 import org.rsmod.game.map.Direction
 import org.rsmod.map.CoordGrid
 
@@ -121,7 +124,25 @@ constructor(
         val session = manager.sessionForId(stateSessionId(altar)) ?: return
         manager.attachNpc(session.id, replacement)
         altar.npc = replacement
+
+        deps.locRepo.del(altar.loc, 0)
+        altar.loc =
+            deps.locRepo.add(
+                old.coords,
+                if (open) OPEN_ALTAR_LOC else CLOSED_ALTAR_LOC,
+                Int.MAX_VALUE,
+                altarAngle(altar.direction),
+                LocShape.CentrepieceStraight,
+            )
     }
+
+    private fun altarAngle(direction: AltarDirection): LocAngle =
+        when (direction) {
+            AltarDirection.NORTH -> LocAngle[2]
+            AltarDirection.EAST -> LocAngle[3]
+            AltarDirection.SOUTH -> LocAngle[0]
+            AltarDirection.WEST -> LocAngle[1]
+        }
 
     private fun stateSessionId(altar: Altar): InstanceId =
         states.entries.first { altar in it.value.altars }.key
@@ -255,6 +276,7 @@ constructor(
     class Altar(
         var npc: Npc,
         val direction: AltarDirection,
+        var loc: LocInfo,
         var active: Boolean = false,
         var activeUntil: Int = 0,
         var cooldownUntil: Int = 0,
@@ -303,6 +325,8 @@ constructor(
             listOf(Pair(-3, 2), Pair(-2, -4), Pair(-1, -5))
         val MINION_FACINGS =
             listOf(Direction.SouthEast, Direction.NorthEast, Direction.NorthEast)
+        const val CLOSED_ALTAR_LOC = "loc.cata_boss_altar_closed"
+        const val OPEN_ALTAR_LOC = "loc.cata_boss_altar_open"
         const val ALTAR_UPDATE_SCRIPT = "clientscript.cata_altar_update"
         const val INTERFACE_HUD = "interface.cata_boss"
         const val OVERLAY_HUD = "component.toplevel_osrs_stretch:overlay_hud"

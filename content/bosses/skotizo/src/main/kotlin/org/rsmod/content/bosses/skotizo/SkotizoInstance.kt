@@ -16,6 +16,8 @@ import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.script.onOpLocU
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.loc.BoundLocInfo
+import org.rsmod.game.loc.LocAngle
+import org.rsmod.game.loc.LocShape
 import org.rsmod.game.map.Direction
 import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.ScriptContext
@@ -87,10 +89,24 @@ constructor(
             ALTAR_TILES.mapIndexed { index, tile ->
                 val direction = ALTAR_DIRECTIONS[index]
                 val npc = spawn(session, player, closedAltar(direction), tile, Direction.South)
-                Pair(npc, direction)
+                val loc =
+                    if (npc != null) {
+                        deps.locRepo.add(
+                            npc.coords,
+                            CLOSED_ALTAR_LOC,
+                            Int.MAX_VALUE,
+                            altarAngle(direction),
+                            LocShape.CentrepieceStraight,
+                        )
+                    } else {
+                        null
+                    }
+                Triple(npc, direction, loc)
             }
         val validAltars =
-            altars.filter { it.first != null }.map { SkotizoArena.Altar(it.first!!, it.second) }
+            altars
+                .filter { it.first != null && it.third != null }
+                .map { SkotizoArena.Altar(it.first!!, it.second, it.third!!) }
         arena.register(session.id, boss, bossTile, validAltars)
         delay(1)
         fadeOverlay(0, 0, 0, 255, FADE_DURATION)
@@ -117,6 +133,14 @@ constructor(
         return npc
     }
 
+    private fun altarAngle(direction: SkotizoArena.AltarDirection): LocAngle =
+        when (direction) {
+            SkotizoArena.AltarDirection.NORTH -> LocAngle[2]
+            SkotizoArena.AltarDirection.EAST -> LocAngle[3]
+            SkotizoArena.AltarDirection.SOUTH -> LocAngle[0]
+            SkotizoArena.AltarDirection.WEST -> LocAngle[1]
+        }
+
     private fun closedAltar(direction: SkotizoArena.AltarDirection): String =
         when (direction) {
             SkotizoArena.AltarDirection.NORTH -> "npc.cata_boss_altar_closed_n"
@@ -129,6 +153,8 @@ constructor(
         const val CATACOMBS_ALTAR = "loc.cata_altar"
         const val DARK_TOTEM = "obj.cata_totem"
         const val BOSS_NPC = "npc.cata_boss"
+        const val CLOSED_ALTAR_LOC = "loc.cata_boss_altar_closed"
+        const val OPEN_ALTAR_LOC = "loc.cata_boss_altar_open"
         const val TELEPORT_ANIM = "seq.arceuus_necromancy_anim"
         const val TELEPORT_SPOTANIM = "spotanim.arceuus_teleport_spotanim"
         const val ALTAR_ACTIVATE_ANIM = "seq.atar_spawn_and_die"
