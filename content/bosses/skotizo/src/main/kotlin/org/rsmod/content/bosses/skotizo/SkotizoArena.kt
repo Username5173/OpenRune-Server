@@ -47,10 +47,13 @@ constructor(
         states.remove(sessionId)
     }
 
-    fun stateOf(npc: Npc): ArenaState? =
-        states.values.firstOrNull {
+    fun stateOf(npc: Npc): ArenaState? {
+        val instanceId = manager.instanceForNpc(npc)
+        if (instanceId != null) return states[instanceId]
+        return states.values.firstOrNull {
             it.boss.slotId == npc.slotId || it.altars.any { altar -> altar.npc.slotId == npc.slotId }
         }
+    }
 
     fun stateOf(player: Player): Pair<InstanceId, ArenaState>? {
         val session = manager.sessionForPlayer(player) ?: return null
