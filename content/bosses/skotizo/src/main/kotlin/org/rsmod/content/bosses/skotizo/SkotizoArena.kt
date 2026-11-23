@@ -105,8 +105,7 @@ constructor(
         replacement.mode = NpcMode.None
         deps.npcRepo.add(replacement, Int.MAX_VALUE)
         val session = manager.sessionForId(stateSessionId(altar)) ?: return
-        val player = playersOf(session.id).firstOrNull() ?: return
-        if (!manager.registerSessionNpc(player, replacement)) manager.attachNpc(session.id, replacement)
+        manager.attachNpc(session.id, replacement)
         altar.npc = replacement
     }
 
@@ -195,14 +194,13 @@ constructor(
         facing: Direction,
     ) {
         val session = manager.sessionForId(state.sessionId) ?: return
-        val player = playersOf(session.id).firstOrNull() ?: return
         val resolved = manager.resolveCoord(session, tile) ?: return
         val npcType = ServerCacheManager.getNpc(type.asRSCM(RSCMType.NPC)) ?: return
         val npc = Npc(npcType, resolved)
         npc.respawnDir = facing
         npc.mode = NpcMode.Wander
         deps.npcRepo.add(npc, Int.MAX_VALUE)
-        if (!manager.registerSessionNpc(player, npc)) manager.attachNpc(session.id, npc)
+        manager.attachNpc(session.id, npc)
         state.ownedNpcs += npc
     }
 
