@@ -42,7 +42,7 @@ constructor(
             }
             if (npc.isVisType(BOSS_NPC)) {
                 arena.stateOf(npc)?.let { state ->
-                    arena.closeHud(state)
+                    arena.destroy(state)
                     arena.unregister(state.sessionId)
                 }
             }
