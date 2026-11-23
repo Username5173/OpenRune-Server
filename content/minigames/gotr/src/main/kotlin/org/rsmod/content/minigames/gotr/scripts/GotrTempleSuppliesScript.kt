@@ -2,7 +2,7 @@ package org.rsmod.content.minigames.gotr.scripts
 
 import jakarta.inject.Inject
 import org.rsmod.api.player.protect.ProtectedAccess
-import org.rsmod.api.script.onOpNpc2
+import org.rsmod.api.script.onOpNpc3
 import org.rsmod.api.shops.Shops
 import org.rsmod.content.quest.manager.QuestRequirements
 import org.rsmod.game.entity.Npc
@@ -12,7 +12,7 @@ import org.rsmod.plugin.scripts.ScriptContext
 internal class GotrTempleSuppliesScript @Inject constructor(private val shops: Shops) :
     PluginScript() {
     override fun ScriptContext.startup() {
-        onOpNpc2(FELIX) { openShop(it.npc) }
+        onOpNpc3(FELIX) { openShop(it.npc) }
     }
 
     private fun ProtectedAccess.openShop(npc: Npc) {
