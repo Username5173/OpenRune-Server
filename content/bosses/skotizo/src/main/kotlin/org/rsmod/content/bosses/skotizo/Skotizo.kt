@@ -32,6 +32,9 @@ constructor(
                     +random(magic, weight = MAGIC_WEIGHT)
                 }
             }
+            triggers {
+                on(HpBelow(ADD_SPAWN_HP_FRACTION)) runs say(MINION_CHANT)
+            }
         }
 
     override fun ScriptContext.startup() {
@@ -65,7 +68,6 @@ constructor(
             if (percent < 100) hit.damage = hit.damage * percent / 100
         }
         if (npc.hitpoints in 1..ADD_SPAWN_HP && !state.addsSpawned) arena.spawnAdds(state)
-        if (state.altars.any { it.active }) arena.spawnAnkou(state)
     }
 
     private fun melee(): Effect =
@@ -97,9 +99,11 @@ constructor(
     private companion object {
         const val BOSS_NPC = "npc.cata_boss"
         const val PHASE_FIGHT = "fight"
-        const val ATTACK_RATE = 4
+        const val ATTACK_RATE = 6
         const val MAX_HIT = 38
         const val ADD_SPAWN_HP = 150
+        const val ADD_SPAWN_HP_FRACTION = 1.0 / 3.0
+        const val MINION_CHANT = "Gar mulno ful taglo!"
         const val MELEE_WEIGHT = 3
         const val MAGIC_WEIGHT = 1
         const val SOUND_RADIUS = 10
