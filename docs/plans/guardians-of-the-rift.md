@@ -661,6 +661,28 @@ status after changing state.
 | `::gotr essence [n]` | Add guardian essence (default 100). |
 | `::gotr cells [n]` | Add `n` of each cell tier (uncharged through overcharged). |
 
+## Live verification 2026-11-24
+
+Verified in the developer client against this branch:
+
+- Rewards Guardian Check, Search (one reward every 3 ticks), Big-search (five at
+  once plus "You can find N more rewards in the rift."), empty-rift messages, full
+  inventory blocking with the points kept, and cert talismans named from their base
+  item.
+- Felix Talk-to, classic shop opening, lantern purchase for 1,500 pearls, dye
+  red-to-green swap, dye sale for 50 pearls and lantern sale for 100 pearls.
+- Barrier Peek as a mesbox, including "1 adventurer"; win close with the three
+  Great Guardian lines, 30-second grace, the portals closing exactly 51 ticks
+  after the close and the next lobby at +54.
+- Amulet of the Eye teleport to 3615,9460; huge portal entry to 3592,9503 and exit
+  through the bottom child portal back to 3608,9500.
+
+Bugs found and fixed during this pass: cert-item loot names rendering as "null",
+"1 adventurers" grammar, and a skipped Portal-Guardians-close broadcast when a
+slow cycle jumped past the exact 51-tick check. The huge-mine exit now spawns the
+bottom child loc (which carries the Enter op) and also returns a player who walks
+onto its tile or is still inside when the round ends.
+
 ## Verification checklist for the live client
 
 - `gradlew :or-cache:freshCache` (or `exportBaseGamevals` if the full cache already exists).

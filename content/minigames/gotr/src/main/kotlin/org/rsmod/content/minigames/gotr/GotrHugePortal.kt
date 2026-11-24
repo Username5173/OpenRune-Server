@@ -24,7 +24,7 @@ internal class GotrHugePortal @Inject constructor(private val locs: LocRepositor
             bottom =
                 locs.add(
                     BOTTOM_TILE,
-                    "loc.gotr_agility_portal_bottom_parent",
+                    "loc.gotr_agility_portal_bottom_child",
                     Int.MAX_VALUE,
                     LocAngle.North,
                     LocShape[10],

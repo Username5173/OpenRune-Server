@@ -224,7 +224,7 @@ constructor(private val game: GotrGame, private val hud: GotrHud) : PluginScript
         const val AGILITY_SHORTCUT_TOP = "loc.gotr_agility_shortcut_top"
         const val AGILITY_SHORTCUT_BOTTOM = "loc.gotr_agility_shortcut_bottom"
         const val HUGE_PORTAL_TOP = "loc.gotr_agility_portal_top"
-        const val HUGE_PORTAL_BOTTOM = "loc.gotr_agility_portal_bottom_parent"
+        const val HUGE_PORTAL_BOTTOM = "loc.gotr_agility_portal_bottom_child"
         const val AGILITY_REQUIREMENT = 56
         const val PORTAL_DELAY = 2
         const val PORTAL_SOUND = 1098

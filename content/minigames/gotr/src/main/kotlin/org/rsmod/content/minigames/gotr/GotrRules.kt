@@ -15,6 +15,7 @@ internal object GotrRules {
     const val FIRST_HUGE_PORTAL_TICKS = 266
     const val HUGE_PORTAL_CADENCE_TICKS = 230
     const val HUGE_PORTAL_OPEN_TICKS = 44
+    val HUGE_PORTAL_BOTTOM_TILE = CoordGrid(3593, 9503, 0)
     const val INTENSIFY_PERCENT = 60
     const val TARGET_PER_PLAYER = 250
     const val OVERFLOW_THRESHOLD = 20

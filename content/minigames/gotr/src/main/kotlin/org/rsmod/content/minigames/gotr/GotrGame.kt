@@ -80,6 +80,8 @@ constructor(
     private var closingStart = 0
     private var endedStart = 0
     private var announcedPreparation = false
+    private var portalsClosed = false
+    private var guardianSlept = false
     private var announcedAttack = false
     private var intensified = false
     private var barrierLocked = false
@@ -244,7 +246,6 @@ constructor(
 
     fun peekMessage(): String {
         val count = if (roundPlayers > 0) roundPlayers else lastRoundMembers
-        val adventurers = if (count >= 50) "lots of adventurers" else "$count adventurers"
         return when (phase) {
             GotrPhase.IDLE -> "The rift is currently dormant."
             GotrPhase.LOBBY ->
@@ -255,11 +256,11 @@ constructor(
                 }
             GotrPhase.PREPARATION ->
                 "Creatures from the Abyss are coming through the rift. There were " +
-                    "$adventurers inside when it opened. Great Guardian power: " +
+                    "${adventurers(count)} inside when it opened. Great Guardian power: " +
                     "${powerPercent()}%"
             GotrPhase.ACTIVE ->
                 "The rift is wide open. Creatures are flooding through from the Abyss! There " +
-                    "were $adventurers inside when it opened. Great Guardian power: " +
+                    "were ${adventurers(count)} inside when it opened. Great Guardian power: " +
                     "${powerPercent()}%"
             GotrPhase.CLOSING -> "The Great Guardian is closing the rift."
             GotrPhase.ENDED -> lastRoundMessage(count)
@@ -287,6 +288,17 @@ constructor(
             beginLobby()
         }
         reconcileMembers()
+        for (player in playerList.toList()) {
+            if (!player.gotrPortalBottomVisible) {
+                continue
+            }
+            if (player.coords == GotrRules.HUGE_PORTAL_BOTTOM_TILE ||
+                phase == GotrPhase.ENDED ||
+                phase == GotrPhase.LOBBY
+            ) {
+                returnFromHugePortal(player)
+            }
+        }
         when (phase) {
             GotrPhase.LOBBY -> tickLobby()
             GotrPhase.PREPARATION -> tickPreparation()
@@ -306,6 +318,8 @@ constructor(
         hugePortalClose = 0
         hugeDirection = 0
         barrierLocked = false
+        portalsClosed = false
+        guardianSlept = false
         setBarrierNoEntry(false)
         defence.loopGreatGuardianSleep()
         displayDirty = true
@@ -498,6 +512,8 @@ constructor(
     private fun finishSuccess() {
         phase = GotrPhase.ENDED
         endedStart = mapClock.cycle
+        portalsClosed = false
+        guardianSlept = false
         lastRoundFailed = false
         lastRoundMembers = roundPlayers
         defence.stopCreatures()
@@ -520,6 +536,8 @@ constructor(
         }
         phase = GotrPhase.ENDED
         endedStart = mapClock.cycle
+        portalsClosed = false
+        guardianSlept = false
         lastRoundFailed = true
         lastRoundMembers = roundPlayers
         power = 0.0
@@ -541,11 +559,14 @@ constructor(
     private fun tickEnded() {
         val elapsed = mapClock.cycle - endedStart
         val sleepAt = if (lastRoundFailed) 1 else 3
-        when {
-            elapsed == sleepAt -> defence.sleepGreatGuardian()
-            elapsed > sleepAt -> defence.loopGreatGuardianSleep()
+        if (!guardianSlept && elapsed >= sleepAt) {
+            guardianSlept = true
+            defence.sleepGreatGuardian()
+        } else if (guardianSlept) {
+            defence.loopGreatGuardianSleep()
         }
-        if (elapsed == PORTALS_STAY_OPEN_TICKS) {
+        if (!portalsClosed && elapsed >= PORTALS_STAY_OPEN_TICKS) {
+            portalsClosed = true
             val wasOpen = portalsOpen
             portalsOpen = false
             setBarrierNoEntry(false)
@@ -760,15 +781,21 @@ constructor(
             else -> 0
         }
 
-    private fun lastRoundMessage(count: Int): String {
-        val adventurers = if (count >= 50) "lots of adventurers" else "$count adventurers"
-        return if (lastRoundFailed) {
+    private fun lastRoundMessage(count: Int): String =
+        if (lastRoundFailed) {
             "The adventurers within are recovering from guarding the rift. There were " +
-                "$adventurers inside when the rift opened."
+                "${adventurers(count)} inside when the rift opened."
         } else {
-            "The rift was successfully closed. There were $adventurers inside when it opened."
+            "The rift was successfully closed. There were ${adventurers(count)} inside when " +
+                "it opened."
         }
-    }
+
+    private fun adventurers(count: Int): String =
+        when {
+            count >= 50 -> "lots of adventurers"
+            count == 1 -> "1 adventurer"
+            else -> "$count adventurers"
+        }
 
     private fun hudState(): GotrHudState =
         GotrHudState(

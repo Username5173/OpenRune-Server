@@ -44,7 +44,7 @@ constructor(private val random: GameRandom) : PluginScript() {
         }
         for (reward in rewards) {
             spam(lootLine(reward))
-            CollectionLog.grant(player, reward.obj, reward.count)
+            CollectionLog.grant(player, baseObjId(reward.obj), reward.count)
             markOnce(reward)
         }
         txn.commitAll()
@@ -107,12 +107,20 @@ constructor(private val random: GameRandom) : PluginScript() {
     }
 
     private fun lootLine(reward: Reward): String {
-        val name = ServerCacheManager.getItem(reward.obj.asRSCM(RSCMType.OBJ))?.name ?: "item"
+        val type = ServerCacheManager.getItem(reward.obj.asRSCM(RSCMType.OBJ))
+        val base =
+            type?.certlink?.takeIf { it != 0 }?.let { ServerCacheManager.getItem(it) } ?: type
+        val name = base?.name ?: "item"
         return if (reward.count == 1) {
             "You found some loot: $name"
         } else {
             "You found some loot: ${"%,d".format(Locale.UK, reward.count)} x $name"
         }
+    }
+
+    private fun baseObjId(obj: String): Int {
+        val type = ServerCacheManager.getItem(obj.asRSCM(RSCMType.OBJ))
+        return type?.certlink?.takeIf { it != 0 } ?: obj.asRSCM(RSCMType.OBJ)
     }
 
     private enum class OnceReward {
