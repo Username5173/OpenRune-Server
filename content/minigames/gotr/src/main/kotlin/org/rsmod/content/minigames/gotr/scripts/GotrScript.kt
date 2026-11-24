@@ -2,17 +2,23 @@ package org.rsmod.content.minigames.gotr.scripts
 
 import jakarta.inject.Inject
 import org.rsmod.api.game.process.GameLifecycle
+import org.rsmod.api.invtx.invAddOrDrop
 import org.rsmod.api.player.output.mes
+import org.rsmod.api.repo.obj.ObjRepository
 import org.rsmod.api.script.onCommand
 import org.rsmod.api.script.onEvent
 import org.rsmod.api.script.onPlayerQueueWithArgs
 import org.rsmod.content.minigames.gotr.GotrGame
+import org.rsmod.content.minigames.gotr.gotrCatalyticPoints
+import org.rsmod.content.minigames.gotr.gotrElementalPoints
 import org.rsmod.game.cheat.Cheat
 import org.rsmod.game.entity.player.SessionStateEvent
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
-internal class GotrScript @Inject constructor(private val game: GotrGame) : PluginScript() {
+internal class GotrScript
+@Inject
+constructor(private val game: GotrGame, private val objRepo: ObjRepository) : PluginScript() {
     override fun ScriptContext.startup() {
         onEvent<GameLifecycle.LateCycle> { game.tick() }
         onEvent<SessionStateEvent.Logout> { game.logout(player) }
@@ -21,7 +27,7 @@ internal class GotrScript @Inject constructor(private val game: GotrGame) : Plug
 
         onCommand("gotr") {
             desc = "Guardians of the Rift debug controls"
-            invalidArgs = "Usage: ::gotr join|start|prep|active|win|fail|status"
+            invalidArgs = USAGE
             cheat { runCheat() }
         }
     }
@@ -54,11 +60,95 @@ internal class GotrScript @Inject constructor(private val game: GotrGame) : Plug
                 player.mes("GOTR ${game.statusText()}")
             }
             "status" -> player.mes("GOTR ${game.statusText()}")
-            else -> player.mes("Usage: ::gotr join|start|prep|active|win|fail|status")
+            "power" -> {
+                val value = argInt(1)
+                if (value == null) {
+                    player.mes("Usage: ::gotr power <value>")
+                    return
+                }
+                game.forcePower(value)
+                player.mes("GOTR ${game.statusText()}")
+            }
+            "portals" -> {
+                val elemental = args.getOrNull(1)
+                val catalytic = args.getOrNull(2)
+                if (elemental == null || catalytic == null) {
+                    player.mes("Usage: ::gotr portals <elemental> <catalytic>")
+                    return
+                }
+                if (!game.forcePortals(elemental, catalytic)) {
+                    player.mes(
+                        "Could not open portals. Join the minigame first and check the rune " +
+                            "names. Elemental: air water earth fire. Catalytic: mind body " +
+                            "cosmic chaos nature law death blood."
+                    )
+                    return
+                }
+                player.mes("GOTR ${game.statusText()}")
+            }
+            "huge" -> {
+                if (!game.forceHugePortal()) {
+                    player.mes("Could not open the huge portal.")
+                    return
+                }
+                player.mes("GOTR huge portal open for ${game.hugePortalTicksRemaining()} ticks")
+            }
+            "wave" -> {
+                val count = argInt(1) ?: 8
+                if (!game.forceWave(count)) {
+                    player.mes("Could not spawn a wave.")
+                    return
+                }
+                player.mes("GOTR spawned a wave of $count creatures")
+            }
+            "points" -> {
+                val elemental = argInt(1)
+                if (elemental == null) {
+                    player.mes("Usage: ::gotr points <elemental> [catalytic]")
+                    return
+                }
+                val catalytic = argInt(2) ?: elemental
+                player.gotrElementalPoints = elemental.coerceAtLeast(0)
+                player.gotrCatalyticPoints = catalytic.coerceAtLeast(0)
+                player.mes("GOTR points elemental=$elemental catalytic=$catalytic")
+            }
+            "pearls" -> {
+                val count = (argInt(1) ?: 500).coerceAtLeast(1)
+                player.invAddOrDrop(objRepo, "obj.abyssal_pearl", count)
+                player.mes("GOTR added $count abyssal pearls")
+            }
+            "essence" -> {
+                val count = (argInt(1) ?: 100).coerceAtLeast(1)
+                player.invAddOrDrop(objRepo, "obj.gotr_guardian_essence", count)
+                player.mes("GOTR added $count guardian essence")
+            }
+            "cells" -> {
+                val count = (argInt(1) ?: 1).coerceAtLeast(1)
+                for (cell in CELLS) {
+                    player.invAddOrDrop(objRepo, cell, count)
+                }
+                player.mes("GOTR added $count of each cell")
+            }
+            else -> player.mes(USAGE)
         }
     }
 
+    private fun Cheat.argInt(index: Int): Int? = args.getOrNull(index)?.toIntOrNull()
+
     private companion object {
         const val SUMMARY_QUEUE = "queue.gotr_round_summary"
+        const val USAGE =
+            "Usage: ::gotr join|start|prep|active|win|fail|status|power <n>|" +
+                "portals <elemental> <catalytic>|huge|wave [n]|points <elemental> [catalytic]|" +
+                "pearls [n]|essence [n]|cells [n]"
+
+        val CELLS =
+            listOf(
+                "obj.gotr_cell_uncharged",
+                "obj.gotr_cell_tier1",
+                "obj.gotr_cell_tier2",
+                "obj.gotr_cell_tier3",
+                "obj.gotr_cell_tier4",
+            )
     }
 }

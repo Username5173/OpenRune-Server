@@ -625,6 +625,29 @@ Still open:
 3. **Reward delivery on full inventory.** For reward-rift loot, should overflow go to the bank,
    the ground, or be blocked with a message? OSRS behaviour needs a capture or a decision.
 
+## Debug commands
+
+`::gotr` drives the minigame from chat. Every command is a cheat command and prints the current
+status after changing state.
+
+| Command | Effect |
+|---|---|
+| `::gotr join` | Teleport into the arena, joining the lobby/current round. |
+| `::gotr start` | Join and jump straight to preparation. |
+| `::gotr prep` | Start preparation for the current members. |
+| `::gotr active` | Skip preparation and open the rift. |
+| `::gotr win` | Fill the Great Guardian and run the win sequence. |
+| `::gotr fail` | Run the failure sequence. |
+| `::gotr status` | Phase, power, members, open pair, portal/huge timers and guardian count. |
+| `::gotr power <n>` | Set Great Guardian power (capped at the round target). |
+| `::gotr portals <elemental> <catalytic>` | Force a portal pair, e.g. `air mind`; starts the round if needed. |
+| `::gotr huge` | Open the huge guardian fragment portal immediately. |
+| `::gotr wave [n]` | Spawn `n` (default 8, max 28) abyssal creatures immediately. |
+| `::gotr points <elemental> [catalytic]` | Set reward-rift energy (catalytic defaults to elemental). |
+| `::gotr pearls [n]` | Add abyssal pearls (default 500). |
+| `::gotr essence [n]` | Add guardian essence (default 100). |
+| `::gotr cells [n]` | Add `n` of each cell tier (uncharged through overcharged). |
+
 ## Verification checklist for the live client
 
 - `gradlew :or-cache:freshCache` (or `exportBaseGamevals` if the full cache already exists).

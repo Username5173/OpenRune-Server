@@ -843,9 +843,68 @@ constructor(
         displayDirty = true
     }
 
-    fun statusText(): String =
-        "phase=$phase power=${power.toInt()}/${target()} (${powerPercent()}%) " +
-            "members=${members.size} roundPlayers=$roundPlayers portalTicks=${portalTicksRemaining()}"
+    fun forcePower(value: Int) {
+        power = value.coerceIn(0, target()).toDouble()
+        displayDirty = true
+    }
+
+    fun forcePortals(elemental: String, catalytic: String): Boolean {
+        val elementalRune = resolveRune(elemental, GotrRules.ELEMENTAL_RUNES)
+        val catalyticRune = resolveRune(catalytic, GotrRules.CATALYTIC_RUNES)
+        if (elementalRune == null || catalyticRune == null) {
+            return false
+        }
+        if (phase != GotrPhase.ACTIVE) {
+            forceActive()
+            if (phase != GotrPhase.ACTIVE) {
+                return false
+            }
+        }
+        currentElemental = elementalRune
+        currentCatalytic = catalyticRune
+        portalRotations++
+        portalPairAnnounced = true
+        portalsOpen = true
+        nextPortalRotation = mapClock.cycle + GotrRules.PORTAL_ROTATION_TICKS
+        displayDirty = true
+        return true
+    }
+
+    fun forceHugePortal(): Boolean {
+        if (phase != GotrPhase.ACTIVE) {
+            forceActive()
+            if (phase != GotrPhase.ACTIVE) {
+                return false
+            }
+        }
+        openHugePortal()
+        return true
+    }
+
+    fun forceWave(count: Int): Boolean {
+        if (phase != GotrPhase.ACTIVE) {
+            forceActive()
+            if (phase != GotrPhase.ACTIVE) {
+                return false
+            }
+        }
+        defence.forceWave(count.coerceIn(1, 28))
+        return true
+    }
+
+    private fun resolveRune(input: String, pool: List<String>): String? {
+        val name = input.lowercase().removePrefix("obj.").removeSuffix("rune")
+        return pool.firstOrNull { it.removePrefix("obj.").removeSuffix("rune") == name }
+    }
+
+    fun statusText(): String {
+        val elemental = currentElemental.removePrefix("obj.").removeSuffix("rune")
+        val catalytic = currentCatalytic.removePrefix("obj.").removeSuffix("rune")
+        return "phase=$phase power=${power.toInt()}/${target()} (${powerPercent()}%) " +
+            "members=${members.size} roundPlayers=$roundPlayers portals=$elemental/$catalytic " +
+            "portalTicks=${portalTicksRemaining()} hugeTicks=${hugePortalTicksRemaining()} " +
+            "guardians=${defence.guardianCount()}/${defence.guardianLimit()}"
+    }
 
     companion object {
         private const val PORTALS_STAY_OPEN_TICKS = 50

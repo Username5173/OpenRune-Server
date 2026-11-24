@@ -254,8 +254,18 @@ constructor(
         return true
     }
 
-    private fun spawnWave(memberCount: Int) {
-        val count = (memberCount + 3).coerceIn(4, 28)
+    fun spawnWave(memberCount: Int) {
+        spawnWaveCount((memberCount + 3).coerceIn(4, 28))
+    }
+
+    fun forceWave(count: Int) {
+        if (!running) {
+            return
+        }
+        spawnWaveCount(count.coerceIn(1, 50))
+    }
+
+    private fun spawnWaveCount(count: Int) {
         if (creatures.size >= count * 4) {
             return
         }
