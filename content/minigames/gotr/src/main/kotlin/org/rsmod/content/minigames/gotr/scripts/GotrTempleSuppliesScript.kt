@@ -268,29 +268,59 @@ constructor(private val shops: Shops, private val shopOps: ShopOperationMap) : P
         chatPlayer(neutral, "I'd like to sell you something from the rewards rift.")
         chatNpc(neutral, "Oh? Usually I sell items to you adventurers. What did you have in mind?")
         val items = sellables()
-        val first = items.getOrNull(0)
-        val second = items.getOrNull(1)
-        val third = items.getOrNull(2)
-        val fourth = items.getOrNull(3)
+        if (items.isEmpty()) {
+            return
+        }
+        val first = items[0]
         val choice =
-            choice5(
-                first?.label ?: "Nothing.",
-                1,
-                second?.label ?: "Nothing.",
-                2,
-                third?.label ?: "Nothing.",
-                3,
-                fourth?.label ?: "Nothing.",
-                4,
-                "Nothing.",
-                5,
-            )
+            when (items.size) {
+                1 ->
+                    choice2(
+                        first.label,
+                        1,
+                        "Nothing.",
+                        2,
+                    )
+                2 ->
+                    choice3(
+                        first.label,
+                        1,
+                        items[1].label,
+                        2,
+                        "Nothing.",
+                        3,
+                    )
+                3 ->
+                    choice4(
+                        first.label,
+                        1,
+                        items[1].label,
+                        2,
+                        items[2].label,
+                        3,
+                        "Nothing.",
+                        4,
+                    )
+                else ->
+                    choice5(
+                        first.label,
+                        1,
+                        items[1].label,
+                        2,
+                        items[2].label,
+                        3,
+                        items[3].label,
+                        4,
+                        "Nothing.",
+                        5,
+                    )
+            }
         val picked =
             when (choice) {
                 1 -> first
-                2 -> second
-                3 -> third
-                4 -> fourth
+                2 -> items.getOrNull(1)
+                3 -> items.getOrNull(2)
+                4 -> items.getOrNull(3)
                 else -> null
             } ?: return
         val held = access.inv.firstOrNull { it != null && it.id == picked.id } ?: return
