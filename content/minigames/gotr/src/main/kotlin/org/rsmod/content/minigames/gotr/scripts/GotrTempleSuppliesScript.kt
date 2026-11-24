@@ -74,6 +74,7 @@ constructor(private val shops: Shops, private val shopOps: ShopOperationMap) : P
             template.copy(
                 scope = InvScope.Shared,
                 stack = InvStackType.Always,
+                size = maxOf(template.size, stock.size),
                 stock = stock,
                 flags =
                     InventoryServerType.pack(
@@ -118,7 +119,7 @@ constructor(private val shops: Shops, private val shopOps: ShopOperationMap) : P
     private companion object {
         const val FELIX = "npc.gotr_reward_trader"
         const val PEARL_CURRENCY = "currency.abyssal_pearl"
-        const val TEMPLATE = "inv.gemshop"
+        const val TEMPLATE = "inv.brew_reward_shop"
         const val STOCK_COUNT = 100
         const val RESTOCK_CYCLES = 100
         const val ALL_SHOPS = "dbrow.gotr_reward_shop_all"
