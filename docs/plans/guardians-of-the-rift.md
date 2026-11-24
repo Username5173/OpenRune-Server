@@ -32,9 +32,11 @@ Decisions recorded 2026-11-23:
 - **M4** done except exact parity for the huge portal return leaf. Portals animate, the first two
   pairs are medium-or-better, agility shortcut and huge-remains access are in.
 - **M5** partial: payout/points, reward rift Search/Check/Big-search, loot table (minus Atlax's
-  diary), Felix shop selection, music tracks, collection-log grants and duplicate guards, ring of
-  the elements, amulet of the eye and deposit pool are implemented. Lantern effects, pearl
-  sacrifice, item destroy text and the win/lose summary scoreboard are still open.
+  diary), Felix shop via the native omnishop rows (`dbrow.gotr_reward_shop_*` in
+  `dbtable.omnishop_shop_data`, so stock, pearl prices and quest variants come from the cache),
+  music tracks, collection-log grants and duplicate guards, ring of the elements, amulet of the eye
+  and deposit pool are implemented. Lantern effects, pearl sacrifice, item destroy text and the
+  win/lose summary scoreboard are still open.
 - **Quest track** not started.
 
 
