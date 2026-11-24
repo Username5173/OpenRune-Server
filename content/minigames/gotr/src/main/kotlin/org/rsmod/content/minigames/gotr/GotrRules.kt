@@ -21,6 +21,8 @@ internal object GotrRules {
     const val TARGET_PER_PLAYER_OVERFLOW = 200
     const val START_POWER_DIVISOR = 10
     const val PAYOUT_MIN_ENERGY = 300
+    const val RECHARGE_XP_CAP = 2_500
+    const val RECHARGE_ENERGY_CAP = 450
     const val XP_PER_LEVEL_ON_CLOSE = 45
     const val ENERGY_PER_POINT = 100
     const val PER_TYPE_ENERGY_CAP = 1_000

@@ -37,18 +37,25 @@ constructor(
     private val creatures = mutableListOf<Fighter>()
     private val guardians = mutableListOf<Fighter>()
     private var nextWave = 0
+    private var wave = 0
     private var intensified = false
+    private var guardianLimit = GotrDefenceRules.GUARDIAN_LIMIT
     private var running = false
     private var broadcast: ((String) -> Unit)? = null
 
     fun guardianCount(): Int = guardians.count { it.hp > 0 }
 
-    fun guardianLimit(): Int = GotrDefenceRules.GUARDIAN_LIMIT
+    fun guardianLimit(): Int = guardianLimit
+
+    fun setGuardianLimit(memberCount: Int) {
+        guardianLimit =
+            minOf(GotrDefenceRules.GUARDIAN_LIMIT, maxOf(1, memberCount) + 1)
+    }
 
     fun beginRound() {
         clearFighters(creatures)
-        clearFighters(guardians)
         nextWave = 0
+        wave = 0
         intensified = false
         running = true
     }
@@ -82,28 +89,34 @@ constructor(
         elapsedActiveTicks: Int,
         powerPercent: Int,
         memberCount: Int,
+        maxPower: Int,
         broadcast: (String) -> Unit,
     ): Int {
         this.broadcast = broadcast
         try {
-            return tick(elapsedActiveTicks, powerPercent, memberCount)
+            return tick(elapsedActiveTicks, powerPercent, memberCount, maxPower)
         } finally {
             this.broadcast = null
         }
     }
 
-    private fun tick(elapsedActiveTicks: Int, powerPercent: Int, memberCount: Int): Int {
+    private fun tick(
+        elapsedActiveTicks: Int,
+        powerPercent: Int,
+        memberCount: Int,
+        maxPower: Int,
+    ): Int {
         if (!running || memberCount <= 0) {
             return 0
         }
         if (!intensified && powerPercent >= 60) {
             intensified = true
             for (barrier in barriers.values.filter { it.tier > 0 }) {
-                damageBarrier(barrier, minOf(50, (barrier.hp - 1).coerceAtLeast(0)))
+                damageBarrier(barrier, 50)
             }
         }
         if (elapsedActiveTicks >= nextWave) {
-            spawnWave(memberCount)
+            spawnBatch(memberCount)
             nextWave = nextWaveTick(elapsedActiveTicks)
         }
         for (guardian in guardians.toList()) {
@@ -162,7 +175,10 @@ constructor(
                 if (inRange(creature, great)) {
                     if (clock.cycle >= creature.nextAttack) {
                         attackAnimation(creature, great)
-                        powerDamage += rollDamage(creature)
+                        val species = creature.species ?: continue
+                        val drain = drainOf(species, maxPower)
+                        great.showHitmark(hitmark(drain * 2 - random.of(2)))
+                        powerDamage += drain
                     }
                 } else {
                     walkTowards(creature, great)
@@ -175,6 +191,12 @@ constructor(
     }
 
     fun isCellTile(coords: CoordGrid): Boolean = barriers.keys.any { it.tile == coords }
+
+    fun barrierTier(coords: CoordGrid): Int? =
+        barriers.values.firstOrNull { it.site.tile == coords }?.tier
+
+    fun barrierHealth(coords: CoordGrid): Int? =
+        barriers.values.firstOrNull { it.site.tile == coords }?.hp
 
     fun needsRepair(coords: CoordGrid): Boolean =
         barriers.values.firstOrNull { it.site.tile == coords }?.broken == true
@@ -228,20 +250,19 @@ constructor(
         return use
     }
 
-    fun assemble(tier: Int, catalytic: Boolean): Boolean {
+    fun assemble(tier: Int, catalytic: Boolean, start: CoordGrid): Boolean {
         if (guardianCount() >= guardianLimit()) {
             return false
         }
         val symbols = if (catalytic) CATALYTIC_GUARDIANS else ELEMENTAL_GUARDIANS
-        val start = CoordGrid(if (catalytic) 3609 else 3620, 9491, 0)
         val npc = spawnNpc(symbols[tier - 1], start)
         val fighter =
             Fighter(
                 npc = npc,
                 hp = GotrDefenceRules.GUARDIAN_HITPOINTS[tier - 1],
-                maxHit = tier * 2,
+                maxHit = tier + 2,
                 attackTicks = 4,
-                range = if (catalytic) 6 else 1,
+                range = if (catalytic) 7 else 1,
                 catalytic = catalytic,
                 species = null,
             )
@@ -254,22 +275,19 @@ constructor(
         return true
     }
 
-    fun spawnWave(memberCount: Int) {
-        spawnWaveCount((memberCount + 3).coerceIn(4, 28))
+    fun spawnBatch(memberCount: Int) {
+        val kinds = batchKinds(memberCount, wave, intensified)
+        wave++
+        for (species in kinds) {
+            spawnCreature(species)
+        }
     }
 
     fun forceWave(count: Int) {
         if (!running) {
             return
         }
-        spawnWaveCount(count.coerceIn(1, 50))
-    }
-
-    private fun spawnWaveCount(count: Int) {
-        if (creatures.size >= count * 4) {
-            return
-        }
-        repeat(count) { index ->
+        repeat(count.coerceIn(1, 50)) {
             val roll = random.of(100)
             val species =
                 when {
@@ -277,12 +295,48 @@ constructor(
                     roll < if (intensified) 50 else 20 -> Species.WALKER
                     else -> Species.LEECH
                 }
-            val npc = spawnNpc(species.symbol, CoordGrid(3611 + index % 9, 9518 + index / 9, 0))
-            npc.baseHitpointsLvl = species.hp
-            npc.hitpoints = species.hp
-            creatures +=
-                Fighter(npc, species.hp, species.maxHit, species.attackTicks, 1, false, species)
+            spawnCreature(species)
         }
+    }
+
+    private fun batchKinds(players: Int, waveIndex: Int, surged: Boolean): List<Species> {
+        val size = batchSize(players, waveIndex)
+        val boost = if (surged) 1.25 else 1.0
+        val firstGuardian = if (players >= 20) 2 else 4
+        val guardians =
+            if (waveIndex >= firstGuardian) {
+                maxOf(1, Math.round(size * 0.12 * boost).toInt())
+            } else {
+                0
+            }
+        val walkers =
+            maxOf(
+                if (waveIndex >= 2) 1 else 0,
+                Math.round(size * 0.15 * boost).toInt(),
+            )
+        val special = minOf(size, guardians + walkers)
+        val kinds = mutableListOf<Species>()
+        repeat(minOf(guardians, size)) { kinds += Species.GUARDIAN }
+        repeat((special - kinds.size).coerceAtLeast(0)) { kinds += Species.WALKER }
+        while (kinds.size < size) {
+            kinds += Species.LEECH
+        }
+        return kinds
+    }
+
+    private fun batchSize(players: Int, waveIndex: Int): Int {
+        val base = minOf(15, 1 + maxOf(0, players - 1) / 25)
+        val growth = minOf(1.3, 0.45 + players / 400.0)
+        return minOf(30, base + Math.round(waveIndex * growth).toInt())
+    }
+
+    private fun spawnCreature(species: Species) {
+        val coords = CoordGrid(3613 + random.of(5), 9522 + random.of(4), 0)
+        val npc = spawnNpc(species.symbol, coords)
+        npc.baseHitpointsLvl = species.hp
+        npc.hitpoints = species.hp
+        creatures +=
+            Fighter(npc, species.hp, species.maxHit, species.attackTicks, 1, false, species)
     }
 
     private fun fight(attacker: Fighter, target: Fighter) {
@@ -308,7 +362,11 @@ constructor(
         }
     }
 
-    private fun rollDamage(attacker: Fighter): Int = random.of(attacker.maxHit + 1)
+    private fun rollDamage(attacker: Fighter): Int =
+        if (random.of(100) < HIT_CHANCE) random.of(attacker.maxHit) + 1 else 0
+
+    private fun drainOf(species: Species, maxPower: Int): Int =
+        maxOf(species.drain, Math.round(species.drain * maxPower / 250.0).toInt())
 
     private fun attackAnimation(fighter: Fighter, target: Npc) {
         fighter.npc.abortRoute()
@@ -521,12 +579,13 @@ constructor(
         val symbol: String,
         val hp: Int,
         val maxHit: Int,
+        val drain: Int,
         val attackTicks: Int,
         val stem: String,
     ) {
-        LEECH("npc.gotr_abyssal_leech", 5, 1, 2, "leech"),
-        WALKER("npc.gotr_abyssal_walker", 30, 2, 4, "walker"),
-        GUARDIAN("npc.gotr_abyssal_pyramid", 50, 5, 4, "pyramid");
+        LEECH("npc.gotr_abyssal_leech", 5, 2, 1, 2, "leech"),
+        WALKER("npc.gotr_abyssal_walker", 30, 4, 3, 4, "walker"),
+        GUARDIAN("npc.gotr_abyssal_pyramid", 50, 6, 3, 4, "pyramid");
 
         val attack: String
             get() = "seq.gotr_abyssal_${stem}_attack"
@@ -542,6 +601,7 @@ constructor(
         const val INACTIVE_TILE = "loc.gotr_cell_tile_inactive"
         const val FALLEN_GUARDIAN = "loc.gotr_fallen_guardian"
         const val FALLEN_GUARDIAN_TICKS = 28
+        const val HIT_CHANCE = 60
         val GREAT_GUARDIAN_TILE = CoordGrid(3613, 9501, 0)
 
         val ELEMENTAL_GUARDIANS =

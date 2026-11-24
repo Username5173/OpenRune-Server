@@ -32,12 +32,17 @@ internal object GotrDefenceRules {
         require(barrierTier in 0..4 && cellTier in 1..4)
         return when {
             barrierTier == 0 ->
-                CellUse(1, BARRIER_HITPOINTS[0] / 2, PLACING_ENERGY[cellTier - 1], "creates")
+                CellUse(
+                    cellTier,
+                    BARRIER_HITPOINTS[cellTier - 1],
+                    PLACING_ENERGY[cellTier - 1],
+                    "creates",
+                )
             cellTier > barrierTier -> {
                 val tier = barrierTier + 1
                 CellUse(
                     tier,
-                    BARRIER_HITPOINTS[tier - 1] / 2,
+                    BARRIER_HITPOINTS[tier - 1],
                     STRENGTHEN_ENERGY[cellTier - 1],
                     "strengthens",
                 )

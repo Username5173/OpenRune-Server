@@ -24,7 +24,7 @@ internal class GotrHugePortal @Inject constructor(private val locs: LocRepositor
             bottom =
                 locs.add(
                     BOTTOM_TILE,
-                    "loc.gotr_agility_portal_bottom_child",
+                    "loc.gotr_agility_portal_bottom_parent",
                     Int.MAX_VALUE,
                     LocAngle.North,
                     LocShape[10],
@@ -39,6 +39,6 @@ internal class GotrHugePortal @Inject constructor(private val locs: LocRepositor
 
     private companion object {
         const val OPEN_TICKS = 44
-        val BOTTOM_TILE = CoordGrid(3615, 9519, 0)
+        val BOTTOM_TILE = CoordGrid(3593, 9503, 0)
     }
 }

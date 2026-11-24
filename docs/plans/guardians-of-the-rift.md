@@ -617,15 +617,25 @@ Resolved 2026-11-23:
 - Music: add the three tracks to the modern area and force phase-specific tracks by phase
   (capture track ids 718 prep, 719 lobby, 720 active).
 
-Still open:
+Resolved after the live/reference audit:
+
+1. **Pearl sacrifice** is an item-on-loc use: 25 abyssal pearls on the Rewards Guardian buy one
+   roll, paid from the stack used and searched like a single Search.
+2. **Reward delivery on a full inventory** blocks the roll, keeps the points and shows
+   "You'll need two free inventory spaces to keep searching the rift." The whole roll is checked
+   and added in one transaction, so nothing is dropped or duplicated.
+
+Still open / known deviations:
 
 1. **Solo target.** All captures are on 25+ player worlds. The HUD maxima fit
    `250*min(n,20)+200*max(n-20,0)`, but the solo 250 needs one low-player capture to confirm.
-2. **Pearl-sacrifice flow.** The wiki says 25 pearls buy an extra roll; the loc has no fourth op.
-   Is it a dialogue/confirmation inside Big-search, or a separate op added client-side? Need one
-   capture of that flow.
-3. **Reward delivery on full inventory.** For reward-rift loot, should overflow go to the bank,
-   the ground, or be blocked with a message? OSRS behaviour needs a capture or a decision.
+2. **Felix's shop interface.** The native Omnishop row is cache-complete, but its buy buttons did
+   not react in the client during testing, so the working classic shop over the same stock and
+   pearl prices remains in place. Restore the Omnishop only after verifying the buy path live.
+3. **Felix's dye/lantern trades** and Atlax's diary Read are not wired yet. The reward tables,
+   the diary drop and the lantern/dye items are.
+4. **Bank PIN.** The rewards-rift searches are not PIN-guarded because the server has no bank PIN
+   system.
 
 ## Debug commands
 

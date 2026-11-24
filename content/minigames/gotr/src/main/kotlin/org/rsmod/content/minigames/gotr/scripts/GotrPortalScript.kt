@@ -2,10 +2,13 @@ package org.rsmod.content.minigames.gotr.scripts
 
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
+import dev.openrune.types.aconverted.SynthType
 import jakarta.inject.Inject
 import org.rsmod.api.invtx.invAdd
 import org.rsmod.api.invtx.invDel
 import org.rsmod.api.player.output.mes
+import org.rsmod.api.player.output.soundSynth
+import org.rsmod.api.player.output.spam
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.stat.baseAgilityLvl
 import org.rsmod.api.player.stat.runecraftingLvl
@@ -14,6 +17,8 @@ import org.rsmod.api.script.onEvent
 import org.rsmod.api.script.onOpLoc1
 import org.rsmod.api.script.onOpLoc2
 import org.rsmod.content.minigames.gotr.GotrGame
+import org.rsmod.content.minigames.gotr.GotrHud
+import org.rsmod.content.minigames.gotr.gotrColourfulFadeDisabled
 import org.rsmod.content.minigames.gotr.gotrPortalBottomVisible
 import org.rsmod.content.quest.manager.QuestRequirements
 import org.rsmod.content.skills.runecrafting.RunecraftAltarExitEvent
@@ -21,7 +26,9 @@ import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
-internal class GotrPortalScript @Inject constructor(private val game: GotrGame) : PluginScript() {
+internal class GotrPortalScript
+@Inject
+constructor(private val game: GotrGame, private val hud: GotrHud) : PluginScript() {
     override fun ScriptContext.startup() {
         for ((rune, portal) in PORTALS) {
             onOpLoc1(portal) { enter(rune) }
@@ -30,6 +37,7 @@ internal class GotrPortalScript @Inject constructor(private val game: GotrGame) 
         onOpLoc1(BLOOD_EXIT_PORTAL) {
             if (game.isOnAltarVisit(player)) {
                 game.returnFromAltar(player)
+                spam("You step through the portal and find yourself back in the temple.")
             }
         }
         onOpLoc1(AGILITY_SHORTCUT_TOP) { climb(AGILITY_EAST_LANDING) }
@@ -42,6 +50,7 @@ internal class GotrPortalScript @Inject constructor(private val game: GotrGame) 
             }
             cancelled = true
             game.returnFromAltar(player)
+            player.spam("You step through the portal and find yourself back in the temple.")
         }
     }
 
@@ -87,6 +96,21 @@ internal class GotrPortalScript @Inject constructor(private val game: GotrGame) 
                 return
             }
         }
+        val overlay = OVERLAYS[rune]
+        hud.hideHud(player)
+        if (overlay != null && !player.gotrColourfulFadeDisabled) {
+            hud.showPortalOverlay(player, overlay.first, overlay.second)
+            soundSynth(SynthType(PORTAL_SOUND))
+            delay(PORTAL_DELAY)
+            if (naturallyOpen && (!game.isMember(player) || !game.isPortalOpen(rune))) {
+                hud.finishPortalOverlay(player)
+                hud.hideAtmosphere(player)
+                mesbox("The Guardian is dormant. Its energy might return soon.")
+                return
+            }
+        } else {
+            delay(PORTAL_DELAY)
+        }
         game.visitAltar(player, dest)
         telejump(dest)
         if (player.coords != dest) {
@@ -94,9 +118,18 @@ internal class GotrPortalScript @Inject constructor(private val game: GotrGame) 
             if (consumed != null) {
                 inv[talismanSlot] = consumed
             }
+            if (overlay != null) {
+                hud.finishPortalOverlay(player)
+                hud.hideAtmosphere(player)
+            }
             return
         }
         spam("You step through the rift and find yourself at the $altarName Altar.")
+        if (overlay != null) {
+            hud.finishPortalOverlay(player)
+            delay(1)
+            hud.hideAtmosphere(player)
+        }
     }
 
     private fun ProtectedAccess.toggleTalisman(rune: String) {
@@ -112,41 +145,78 @@ internal class GotrPortalScript @Inject constructor(private val game: GotrGame) 
         )
     }
 
-    private fun ProtectedAccess.climb(destination: CoordGrid) {
+    private suspend fun ProtectedAccess.climb(destination: CoordGrid) {
         if (player.baseAgilityLvl < AGILITY_REQUIREMENT) {
-            mes("You need an Agility level of $AGILITY_REQUIREMENT to use this shortcut.")
+            mes("You need an Agility level of $AGILITY_REQUIREMENT to climb this rubble.")
             return
         }
-        telejump(destination)
+        val start = player.coords
+        anim("seq.death_human_climbing_down")
+        delay(10)
+        soundSynth(SynthType(RUBBLE_SOUND), loops = 6, delay = 19)
+        exactMove(
+            start = start,
+            end = destination,
+            delay1 = 0,
+            delay2 = CLIMB_CYCLES,
+            dir = if (destination.x > start.x) 1536 else 512,
+        )
+        soundSynth(SynthType(RUBBLE_LANDING_SOUND), delay = CLIMB_CYCLES)
     }
 
     private suspend fun ProtectedAccess.enterHugeRemains() {
-        if (!game.isMember(player) || !game.isHugeRemainsPortalOpen()) {
+        if (!game.isMember(player)) {
+            mes("There's no need to do that right now.")
             return
+        }
+        if (!game.isHugeRemainsPortalOpen()) {
+            return
+        }
+        hud.hideHud(player)
+        if (!player.gotrColourfulFadeDisabled) {
+            hud.showPortalOverlay(player, HUGE_OVERLAY.first, HUGE_OVERLAY.second)
+            soundSynth(SynthType(PORTAL_SOUND))
         }
         delay(PORTAL_DELAY)
         if (!game.isMember(player) || !game.isHugeRemainsPortalOpen()) {
+            hud.finishPortalOverlay(player)
+            hud.hideAtmosphere(player)
             return
         }
         player.gotrPortalBottomVisible = true
         telejump(HUGE_REMAINS_LANDING)
         if (player.coords != HUGE_REMAINS_LANDING) {
             player.gotrPortalBottomVisible = false
+            hud.finishPortalOverlay(player)
+            hud.hideAtmosphere(player)
             return
         }
         spam(PORTAL_STEP_MESSAGE)
+        hud.finishPortalOverlay(player)
+        delay(1)
+        hud.hideAtmosphere(player)
     }
 
     private suspend fun ProtectedAccess.leaveHugeRemains() {
         if (!game.isMember(player) || !player.gotrPortalBottomVisible) {
             return
         }
+        hud.hideHud(player)
+        if (!player.gotrColourfulFadeDisabled) {
+            hud.showPortalOverlay(player, HUGE_OVERLAY.first, HUGE_OVERLAY.second)
+            soundSynth(SynthType(PORTAL_SOUND))
+        }
         delay(PORTAL_DELAY)
         if (!game.isMember(player) || !player.gotrPortalBottomVisible) {
+            hud.finishPortalOverlay(player)
+            hud.hideAtmosphere(player)
             return
         }
         game.returnFromHugePortal(player)
         spam(PORTAL_STEP_MESSAGE)
+        hud.finishPortalOverlay(player)
+        delay(1)
+        hud.hideAtmosphere(player)
     }
 
     private companion object {
@@ -154,14 +224,36 @@ internal class GotrPortalScript @Inject constructor(private val game: GotrGame) 
         const val AGILITY_SHORTCUT_TOP = "loc.gotr_agility_shortcut_top"
         const val AGILITY_SHORTCUT_BOTTOM = "loc.gotr_agility_shortcut_bottom"
         const val HUGE_PORTAL_TOP = "loc.gotr_agility_portal_top"
-        const val HUGE_PORTAL_BOTTOM = "loc.gotr_agility_portal_bottom_child"
+        const val HUGE_PORTAL_BOTTOM = "loc.gotr_agility_portal_bottom_parent"
         const val AGILITY_REQUIREMENT = 56
-        const val PORTAL_DELAY = 3
+        const val PORTAL_DELAY = 2
+        const val PORTAL_SOUND = 1098
+        const val RUBBLE_SOUND = 2454
+        const val RUBBLE_LANDING_SOUND = 2455
+        const val CLIMB_CYCLES = 90
         const val PORTAL_STEP_MESSAGE =
             "You step through the portal and find yourself in another part of the temple."
         val HUGE_REMAINS_LANDING = CoordGrid(3592, 9503, 0)
         val AGILITY_EAST_LANDING = CoordGrid(3637, 9503, 0)
         val AGILITY_WEST_LANDING = CoordGrid(3633, 9503, 0)
+
+        val HUGE_OVERLAY = 44090 to 15855475
+
+        val OVERLAYS =
+            mapOf(
+                "air" to (38742 to 15724013),
+                "water" to (44091 to 527582),
+                "earth" to (44089 to 2809369),
+                "fire" to (44092 to 16293385),
+                "mind" to (44092 to 16293385),
+                "body" to (44091 to 527582),
+                "cosmic" to (44091 to 527582),
+                "chaos" to (44092 to 16293385),
+                "nature" to (44089 to 2809369),
+                "law" to (44091 to 527582),
+                "death" to (38742 to 15724013),
+                "blood" to (35737 to 12262933),
+            )
 
         val STONE_TYPES =
             listOf(
@@ -189,18 +281,18 @@ internal class GotrPortalScript @Inject constructor(private val game: GotrGame) 
 
         val LANDINGS =
             mapOf(
-                "air" to CoordGrid(2841, 4830, 0),
-                "water" to CoordGrid(2725, 4832, 0),
-                "earth" to CoordGrid(2657, 4830, 0),
-                "fire" to CoordGrid(2576, 4848, 0),
-                "mind" to CoordGrid(2793, 4829, 0),
-                "body" to CoordGrid(2519, 4847, 0),
-                "cosmic" to CoordGrid(2142, 4813, 0),
-                "chaos" to CoordGrid(2280, 4837, 0),
+                "air" to CoordGrid(2841, 4829, 0),
+                "water" to CoordGrid(2726, 4832, 0),
+                "earth" to CoordGrid(2655, 4830, 0),
+                "fire" to CoordGrid(2574, 4849, 0),
+                "mind" to CoordGrid(2793, 4828, 0),
+                "body" to CoordGrid(2521, 4834, 0),
+                "cosmic" to CoordGrid(2162, 4833, 0),
+                "chaos" to CoordGrid(2281, 4837, 0),
                 "nature" to CoordGrid(2400, 4835, 0),
-                "law" to CoordGrid(2464, 4819, 0),
+                "law" to CoordGrid(2464, 4818, 0),
                 "death" to CoordGrid(2208, 4830, 0),
-                "blood" to CoordGrid(3231, 4832, 0),
+                "blood" to CoordGrid(3239, 4832, 0),
             )
 
         val DISPLAY_NAMES =

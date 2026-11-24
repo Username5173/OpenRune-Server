@@ -6,19 +6,27 @@ import org.junit.jupiter.api.Test
 
 class GotrDefenceRulesTest {
     @Test
-    fun `placing a cell builds a half hp weak barrier`() {
+    fun `placing a cell builds a full hp barrier of its tier`() {
         val use = GotrDefenceRules.useCell(0, 0, 1)
         assertEquals(1, use.tier)
-        assertEquals(25, use.hitpoints)
+        assertEquals(50, use.hitpoints)
         assertEquals(17, use.energy)
         assertEquals("creates", use.verb)
+    }
+
+    @Test
+    fun `placing an overcharged cell builds an overcharged barrier`() {
+        val use = GotrDefenceRules.useCell(0, 0, 4)
+        assertEquals(4, use.tier)
+        assertEquals(400, use.hitpoints)
+        assertEquals(30, use.energy)
     }
 
     @Test
     fun `strong cell raises a weak barrier by one tier`() {
         val use = GotrDefenceRules.useCell(1, 50, 3)
         assertEquals(2, use.tier)
-        assertEquals(50, use.hitpoints)
+        assertEquals(100, use.hitpoints)
         assertEquals(13, use.energy)
         assertEquals("strengthens", use.verb)
     }
@@ -36,7 +44,7 @@ class GotrDefenceRulesTest {
     fun `higher cell still only raises one tier`() {
         val use = GotrDefenceRules.useCell(1, 50, 4)
         assertEquals(2, use.tier)
-        assertEquals(50, use.hitpoints)
+        assertEquals(100, use.hitpoints)
         assertEquals(22, use.energy)
     }
 

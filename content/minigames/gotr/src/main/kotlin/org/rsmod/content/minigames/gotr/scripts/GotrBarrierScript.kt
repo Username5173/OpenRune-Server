@@ -49,8 +49,8 @@ internal class GotrBarrierScript @Inject constructor(private val game: GotrGame)
         }
     }
 
-    private fun ProtectedAccess.peek() {
-        mes(game.peekMessage())
+    private suspend fun ProtectedAccess.peek() {
+        mesbox(game.peekMessage())
     }
 
     private fun ProtectedAccess.toggleVisualEffects() {

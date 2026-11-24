@@ -89,6 +89,23 @@ internal class GotrHud @Inject constructor(private val eventBus: EventBus) {
         }
     }
 
+    fun showPortalOverlay(player: Player, model: Int, colour: Int) {
+        if (!player.ui.containsOverlay(ATMOSPHERE)) {
+            player.ifOpenOverlay(ATMOSPHERE, ATMOSPHERE_TARGET, eventBus)
+        }
+        player.runClientScript(PORTAL_FADE_SCRIPT, model, colour)
+    }
+
+    fun finishPortalOverlay(player: Player) {
+        player.runClientScript(PORTAL_FADE_END_SCRIPT)
+    }
+
+    fun hideAtmosphere(player: Player) {
+        if (player.ui.containsOverlay(ATMOSPHERE)) {
+            player.ifCloseOverlay(ATMOSPHERE, eventBus)
+        }
+    }
+
     fun hide(player: Player) {
         hideHud(player)
         if (player.ui.containsOverlay(ATMOSPHERE)) {
@@ -102,5 +119,7 @@ internal class GotrHud @Inject constructor(private val eventBus: EventBus) {
         const val HUD_TARGET = "component.toplevel_osrs_stretch:overlay_hud"
         const val ATMOSPHERE_TARGET = "component.toplevel_osrs_stretch:overlay_atmosphere"
         val HUD_UPDATE: Int = "clientscript.[clientscript,gotr_hud_update]".asRSCM(RSCMType.CLIENTSCRIPT)
+        const val PORTAL_FADE_SCRIPT = 5984
+        const val PORTAL_FADE_END_SCRIPT = 5985
     }
 }

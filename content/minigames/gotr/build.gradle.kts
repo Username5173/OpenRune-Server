@@ -16,6 +16,7 @@ dependencies {
     implementation(projects.api.shops)
     implementation(projects.content.interfaces.bank)
     implementation(projects.content.interfaces.collectionLog)
+    implementation(projects.content.other.pets)
     implementation(projects.content.quest)
     implementation(projects.content.skills.runecrafting)
     testImplementation(projects.api.invStorage)

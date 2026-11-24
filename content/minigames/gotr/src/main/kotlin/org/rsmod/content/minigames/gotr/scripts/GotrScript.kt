@@ -7,7 +7,6 @@ import org.rsmod.api.player.output.mes
 import org.rsmod.api.repo.obj.ObjRepository
 import org.rsmod.api.script.onCommand
 import org.rsmod.api.script.onEvent
-import org.rsmod.api.script.onPlayerQueueWithArgs
 import org.rsmod.content.minigames.gotr.GotrGame
 import org.rsmod.content.minigames.gotr.gotrCatalyticPoints
 import org.rsmod.content.minigames.gotr.gotrElementalPoints
@@ -23,7 +22,6 @@ constructor(private val game: GotrGame, private val objRepo: ObjRepository) : Pl
         onEvent<GameLifecycle.LateCycle> { game.tick() }
         onEvent<SessionStateEvent.Logout> { game.logout(player) }
         onEvent<SessionStateEvent.Login> { game.login(player) }
-        onPlayerQueueWithArgs<String>(SUMMARY_QUEUE) { mesbox(it.args) }
 
         onCommand("gotr") {
             desc = "Guardians of the Rift debug controls"
@@ -141,7 +139,6 @@ constructor(private val game: GotrGame, private val objRepo: ObjRepository) : Pl
     private fun Cheat.argInt(index: Int): Int? = args.getOrNull(index)?.toIntOrNull()
 
     private companion object {
-        const val SUMMARY_QUEUE = "queue.gotr_round_summary"
         const val USAGE =
             "Usage: ::gotr join|start|prep|active|win|fail|status|power <n>|" +
                 "portals <elemental> <catalytic>|huge|wave [n]|points <elemental> [catalytic]|" +
