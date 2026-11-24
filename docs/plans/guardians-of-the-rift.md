@@ -678,6 +678,8 @@ Verified in the developer client against this branch:
   through the bottom child portal back to 3608,9500.
 - Intricate pouch: the two-free-slot refusal, the Open action, the loot line and
   the item objectbox showing the first reward.
+- Drop-destroy: an Uncharged cell and Guardian essence give the spam line and
+  sound 2739, leave no ground item, and the essence is taken one at a time.
 
 Bugs found and fixed during this pass: cert-item loot names rendering as "null",
 "1 adventurers" grammar, and a skipped Portal-Guardians-close broadcast when a
