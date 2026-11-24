@@ -307,6 +307,7 @@ constructor(
         hugeDirection = 0
         barrierLocked = false
         setBarrierNoEntry(false)
+        defence.loopGreatGuardianSleep()
         displayDirty = true
         broadcast("The rift will become active in 30 seconds.")
         playTrack(TRACK_LOBBY, templePlayers())
@@ -330,6 +331,7 @@ constructor(
 
     private fun tickLobby() {
         val elapsed = mapClock.cycle - lobbyStart
+        defence.loopGreatGuardianSleep()
         when (elapsed) {
             34 -> broadcast("The rift will become active in 10 seconds.")
             42 -> broadcast("The rift will become active in 5 seconds.")
@@ -361,6 +363,7 @@ constructor(
         currentElemental = GotrRules.ELEMENTAL_RUNES.first()
         currentCatalytic = GotrRules.CATALYTIC_RUNES.first()
         joinedThisRound.clear()
+        defence.wakeGreatGuardian()
         defence.beginRound()
         fullRechargeEnergy.clear()
         fullRechargeXp.clear()
@@ -472,12 +475,21 @@ constructor(
         phase = GotrPhase.CLOSING
         closingStart = mapClock.cycle
         power = target().toDouble()
+        hugePortalClose = 0
+        hugeDirection = 0
+        defence.stopCreatures()
         broadcast("<col=229628>The Great Guardian is fully charged.</col>")
         displayDirty = true
     }
 
     private fun tickClosing() {
-        if (mapClock.cycle - closingStart < GotrRules.CLOSING_TICKS) {
+        val elapsed = mapClock.cycle - closingStart
+        when (elapsed) {
+            2 -> defence.sayGreatGuardian(CLOSING_LINES[0])
+            18 -> defence.sayGreatGuardian(CLOSING_LINES[1])
+            27 -> defence.sayGreatGuardian(CLOSING_LINES[2])
+        }
+        if (elapsed < GotrRules.CLOSING_TICKS) {
             return
         }
         finishSuccess()
@@ -528,6 +540,11 @@ constructor(
 
     private fun tickEnded() {
         val elapsed = mapClock.cycle - endedStart
+        val sleepAt = if (lastRoundFailed) 1 else 3
+        when {
+            elapsed == sleepAt -> defence.sleepGreatGuardian()
+            elapsed > sleepAt -> defence.loopGreatGuardianSleep()
+        }
         if (elapsed == PORTALS_STAY_OPEN_TICKS) {
             val wasOpen = portalsOpen
             portalsOpen = false
@@ -948,6 +965,12 @@ constructor(
 
     companion object {
         private const val PORTALS_STAY_OPEN_TICKS = 51
+        private val CLOSING_LINES =
+            listOf(
+                "Humans, I now have the power to close the rift. Thank you, brave ones.",
+                "Now, for the final blow. Let the Scar be no more!",
+                "Brace yourselves!",
+            )
         private const val TRACK_LOBBY = "dbrow.music_temple_of_the_eye"
         private const val TRACK_PREP = "dbrow.music_gotr_prep"
         private const val TRACK_ACTIVE = "dbrow.music_gotr_minigame"

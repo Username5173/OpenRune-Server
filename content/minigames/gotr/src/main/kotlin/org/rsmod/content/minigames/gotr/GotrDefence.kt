@@ -45,6 +45,22 @@ constructor(
 
     fun guardianCount(): Int = guardians.count { it.hp > 0 }
 
+    fun sayGreatGuardian(text: String) {
+        greatGuardian()?.say(text)
+    }
+
+    fun sleepGreatGuardian() {
+        greatGuardian()?.anim(SLEEP_SEQ)
+    }
+
+    fun loopGreatGuardianSleep() {
+        greatGuardian()?.anim(SLEEP_LOOP_SEQ)
+    }
+
+    fun wakeGreatGuardian() {
+        greatGuardian()?.anim(WAKEUP_SEQ)
+    }
+
     fun guardianLimit(): Int = guardianLimit
 
     fun setGuardianLimit(memberCount: Int) {
@@ -213,6 +229,7 @@ constructor(
         if (barrier.broken) {
             return null
         }
+        val beforeHp = barrier.hp
         val use = GotrDefenceRules.useCell(barrier.tier, barrier.hp, tier)
         val changed = barrier.tier != use.tier
         barrier.tier = use.tier
@@ -247,6 +264,10 @@ constructor(
             GotrDefenceRules.BARRIER_HITPOINTS[barrier.tier - 1],
             large = true,
         )
+        val healed = (barrier.hp - beforeHp).coerceAtLeast(0)
+        if (healed > 0) {
+            barrier.carrier?.showHitmark(healHitmark(healed))
+        }
         return use
     }
 
@@ -528,6 +549,11 @@ constructor(
         return Hitmark.fromNoSource(type, type, type, damage, 0)
     }
 
+    private fun healHitmark(damage: Int): Hitmark {
+        val type = "hitmark.heal".asRSCM(RSCMType.HITMARK)
+        return Hitmark.fromNoSource(type, type, type, damage, 0)
+    }
+
     private fun nextWaveTick(elapsed: Int): Int =
         (elapsed / GotrRules.WAVE_TICKS + 1) * GotrRules.WAVE_TICKS
 
@@ -602,6 +628,9 @@ constructor(
         const val FALLEN_GUARDIAN = "loc.gotr_fallen_guardian"
         const val FALLEN_GUARDIAN_TICKS = 28
         const val HIT_CHANCE = 60
+        const val SLEEP_SEQ = "seq.portal_guardian_sleep"
+        const val SLEEP_LOOP_SEQ = "seq.portal_guardian_sleep_loop"
+        const val WAKEUP_SEQ = "seq.portal_guardian_wakeup"
         val GREAT_GUARDIAN_TILE = CoordGrid(3613, 9501, 0)
 
         val ELEMENTAL_GUARDIANS =
