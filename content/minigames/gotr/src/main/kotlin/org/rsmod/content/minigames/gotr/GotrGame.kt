@@ -19,6 +19,7 @@ import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.table.MusicRow
 import org.rsmod.api.random.GameRandom
 import org.rsmod.content.skills.runecrafting.essencepouch.EssencePouch
+import org.rsmod.content.skills.runecrafting.items.AbyssalLantern
 import org.rsmod.game.MapClock
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.PlayerList
@@ -658,18 +659,23 @@ constructor(
     private fun awardEnergy(player: Player, elemental: Int, catalytic: Int) {
         val oldElemental = player.gotrElementalEarned
         val oldCatalytic = player.gotrCatalyticEarned
-        val totalCap =
-            if (player.worn.contains("obj.abyssal_lantern_yew")) {
-                GotrRules.TOTAL_ENERGY_CAP_YEW
-            } else {
-                GotrRules.TOTAL_ENERGY_CAP
-            }
+        val totalCap = AbyssalLantern.energyCap(player)
+        val doubleChance = AbyssalLantern.energyDoubleChance(player)
+        val doubled = doubleChance > 0 && random.of(100) < doubleChance
+        val elementalGainBase = if (doubled) elemental * 2 else elemental
+        val catalyticGainBase = if (doubled) catalytic * 2 else catalytic
         val oldTotal = oldElemental + oldCatalytic
         val remaining = (totalCap - oldTotal).coerceAtLeast(0)
         val desiredElemental =
-            elemental.coerceIn(0, (GotrRules.PER_TYPE_ENERGY_CAP - oldElemental).coerceAtLeast(0))
+            elementalGainBase.coerceIn(
+                0,
+                (GotrRules.PER_TYPE_ENERGY_CAP - oldElemental).coerceAtLeast(0),
+            )
         val desiredCatalytic =
-            catalytic.coerceIn(0, (GotrRules.PER_TYPE_ENERGY_CAP - oldCatalytic).coerceAtLeast(0))
+            catalyticGainBase.coerceIn(
+                0,
+                (GotrRules.PER_TYPE_ENERGY_CAP - oldCatalytic).coerceAtLeast(0),
+            )
         val elementalGain = minOf(desiredElemental, if (desiredCatalytic > 0) remaining / 2 else remaining)
         val catalyticGain = minOf(desiredCatalytic, remaining - elementalGain)
         player.gotrElementalEarned = oldElemental + elementalGain

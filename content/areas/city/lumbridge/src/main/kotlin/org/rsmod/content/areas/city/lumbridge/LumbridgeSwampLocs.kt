@@ -131,6 +131,19 @@ class LumbridgeSwampLocs @Inject constructor(private val locRepo: LocRepository)
                 "obj.oil_lantern_lit",
                 "obj.bullseye_lantern_lit",
                 "obj.cave_goblin_mining_helmet_lit",
+                "obj.abyssal_lantern_normal",
+                "obj.abyssal_lantern_normal_blue",
+                "obj.abyssal_lantern_normal_red",
+                "obj.abyssal_lantern_normal_white",
+                "obj.abyssal_lantern_normal_purple",
+                "obj.abyssal_lantern_normal_green",
+                "obj.abyssal_lantern_oak",
+                "obj.abyssal_lantern_willow",
+                "obj.abyssal_lantern_maple",
+                "obj.abyssal_lantern_yew",
+                "obj.abyssal_lantern_blisterwood",
+                "obj.abyssal_lantern_magic",
+                "obj.abyssal_lantern_redwood",
             )
     }
 }

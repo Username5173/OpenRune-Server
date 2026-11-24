@@ -9,6 +9,8 @@ import org.rsmod.api.table.ComboruneRecipeRow
 import org.rsmod.api.table.runecrafting.RunecraftingRunesRow
 import org.rsmod.content.skills.runecrafting.RunecraftCraftEvent
 import org.rsmod.content.skills.runecrafting.essencepouch.EssencePouch
+import org.rsmod.content.skills.runecrafting.items.AbyssalLantern
+import org.rsmod.content.skills.runecrafting.items.AbyssalLantern.applyRuneBonus
 import org.rsmod.content.skills.runecrafting.items.BloodEssence
 import org.rsmod.content.skills.runecrafting.items.BloodEssence.applyBloodRuneBonus
 import org.rsmod.content.skills.runecrafting.items.BindingNecklace.consumeChargeAfterCombo
@@ -84,7 +86,7 @@ object RunecraftAction {
         val level = player.baseRunecraftingLvl
         val baseMultiplier = getBonusMultiplier(rune.output.internalName, level).toInt()
         val baseProduced = daeyaltEssCount * baseMultiplier
-        val produced = applyBonus(baseProduced)
+        val produced = applyBonus(baseProduced) + applyRuneBonus(baseProduced, rune.output.internalName)
 
         val xpMultiplier =
             if (ouraniaAltar) {
@@ -150,11 +152,17 @@ object RunecraftAction {
         val baseRune = runeEssCount * baseMultiplier
         val totalXp = (basePure + baseGuardian + baseDark + baseRune) * rune.xp
         val xpMultiplier = if (ouraniaAltar) OURANIA_XP_MULTIPLIER else 1.0
+        val lanternBonus =
+            applyRuneBonus(
+                basePure + baseGuardian + baseDark + baseRune,
+                rune.output.internalName,
+            )
         val produced =
             applyBonus(basePure) +
                 applyBonus(baseGuardian) +
                 applyBonus(baseDark) +
-                applyBonus(baseRune)
+                applyBonus(baseRune) +
+                lanternBonus
 
         finishEssenceCraft(
             rune,
@@ -282,15 +290,22 @@ object RunecraftAction {
     ) {
         val level = player.baseRunecraftingLvl
         var totalXp = 0.0
+        var lanternBonus = 0
 
         repeat(essenceCount) {
             val rune = rollOuraniaRune(level)
             val multiplier = getBonusMultiplier(rune.output.internalName, level).toInt()
             val produced = applyBonus(multiplier)
+            val bonus =
+                AbyssalLantern.bonusFor(player, multiplier, rune.output.internalName, random)
+            lanternBonus += bonus
             totalXp += rune.xp * xpMultiplier * multiplier
-            invAdd(inv, rune.output.internalName, produced)
+            invAdd(inv, rune.output.internalName, produced + bonus)
         }
 
+        if (lanternBonus > 0) {
+            mes(AbyssalLantern.BONUS_MESSAGE)
+        }
         advanceRunecraftingXp(totalXp, xpMods)
     }
 
@@ -318,7 +333,8 @@ object RunecraftAction {
         }
 
         val multiplier = getBonusMultiplier(rune.output.internalName, level).toInt()
-        val produced = applyBonus(CORE_RUNE_MULTIPLIER * multiplier)
+        val base = CORE_RUNE_MULTIPLIER * multiplier
+        val produced = applyBonus(base) + applyRuneBonus(base, rune.output.internalName)
         invAdd(inv, rune.output.internalName, produced)
         advanceRunecraftingXp(rune.xp * CORE_XP_MULTIPLIER.toDouble(), xpMods)
     }
@@ -361,7 +377,8 @@ object RunecraftAction {
         }
         val guardianUsed = craftCount
 
-        var totalRunes = applyBonus(craftCount)
+        var totalRunes =
+            applyBonus(craftCount) + applyRuneBonus(craftCount, aetherRune.output.internalName)
         if (inv.contains("obj.scar_extract_scarred")) {
             totalRunes += runecraftingExtract["obj.scar_extract_scarred"] ?: 0
         }
@@ -450,12 +467,13 @@ object RunecraftAction {
 
         val wearingBinding = player.isWearing()
         val removedCount = removedRunes.completed()
-        var finalCount =
+        val baseCount =
             if (wearingBinding) {
                 removedCount
             } else {
                 (1..removedCount).count { random.of(100) < 50 }
             }
+        var finalCount = baseCount + applyRuneBonus(baseCount, output.internalName)
 
         if (inv.contains("obj.scar_extract_twisted")) {
             finalCount += runecraftingExtract["obj.scar_extract_twisted"] ?: 0

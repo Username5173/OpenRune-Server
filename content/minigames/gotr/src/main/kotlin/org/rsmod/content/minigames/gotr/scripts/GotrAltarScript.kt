@@ -19,6 +19,7 @@ import org.rsmod.content.minigames.gotr.gotrTalismanToggleLaw
 import org.rsmod.content.minigames.gotr.gotrTalismanToggleMind
 import org.rsmod.content.minigames.gotr.gotrTalismanToggleNature
 import org.rsmod.content.minigames.gotr.gotrTalismanToggleWater
+import org.rsmod.content.skills.runecrafting.items.AbyssalLantern
 import org.rsmod.content.skills.runecrafting.RunecraftCraftEvent
 import org.rsmod.game.entity.Player
 import org.rsmod.plugin.scripts.PluginScript
@@ -87,8 +88,9 @@ constructor(private val game: GotrGame, private val random: GameRandom) : Plugin
             return
         }
         val talisman = "obj.gotr_portal_talisman_$altar"
+        val denominator = AbyssalLantern.talismanDenominator(player)
         repeat(essence) {
-            if (random.of(TALISMAN_DENOMINATOR) == 0) {
+            if (random.of(denominator) == 0) {
                 player.invAdd(player.inv, talisman, 1)
             }
         }
@@ -122,7 +124,6 @@ constructor(private val game: GotrGame, private val random: GameRandom) : Plugin
 
     private companion object {
         const val UNCHARGED = "obj.gotr_cell_uncharged"
-        const val TALISMAN_DENOMINATOR = 250
 
         val CELLS =
             listOf(

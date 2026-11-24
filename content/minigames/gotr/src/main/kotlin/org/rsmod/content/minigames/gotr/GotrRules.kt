@@ -27,8 +27,6 @@ internal object GotrRules {
     const val XP_PER_LEVEL_ON_CLOSE = 45
     const val ENERGY_PER_POINT = 100
     const val PER_TYPE_ENERGY_CAP = 1_000
-    const val TOTAL_ENERGY_CAP = 1_200
-    const val TOTAL_ENERGY_CAP_YEW = 1_320
     const val MAX_SEARCHES = 65_535
     const val RC_XP_PER_STONE = 5.0
     const val ENERGY_PER_STONE = 2

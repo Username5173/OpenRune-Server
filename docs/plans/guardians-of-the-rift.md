@@ -39,9 +39,10 @@ Decisions recorded 2026-11-23:
   and deposit pool are implemented. The Raiments of the Eye's 10%-per-piece / 60%-full-set extra
   rune bonus is implemented for every colour, including the red pieces, for normal, combination and
   guardian-essence crafts (bonus runes give no XP), and the abyssal dyes recolour and revert the
-  hat, robe top and robe bottoms. Still open: lantern effects (lighting, extinguish, recolours and
-  the log bonuses) and the win/lose summary scoreboard. Pearl sacrifice and item destroy text are
-  implemented (see the open items).
+  hat, robe top and robe bottoms. The abyssal lantern is implemented: lighting with six logs,
+  extinguish, inspect, its rune/talisman/energy/pouch effects and its light source. Still open: the
+  win/lose summary scoreboard, plus the lantern evidence gaps recorded below. Pearl sacrifice and
+  item destroy text are implemented (see the open items).
 - **Quest track** not started.
 
 
@@ -646,9 +647,35 @@ Still open / known deviations:
    `RaimentsOfTheEye`/`RunecraftAction` for normal, combination and guardian-essence crafts, and
    bonus runes give no XP. The plain, red, blue and green hat, robe top and robe bottoms all count,
    and the boots complete the set. Abyssal red/green/blue dyes recolour the hat, robe top and robe
-   bottoms (with the OSRS confirmation, same-colour and boots refusals), and dyed pieces revert
-   without returning the dye. Missing: the abyssal lantern's +10%/+20% rune bonus cannot stack
-   because the lantern's lighting and effects are not implemented.
+   bottoms (with the OSRS confirmation, same-colour and boot refusals), and dyed pieces revert
+   without returning the dye.
+6. **Abyssal lantern evidence gaps.** Lighting, extinguishing, inspecting, the 13 log variants,
+   the rune/talisman/energy/pouch effects and the light-source role are implemented. Live-tested:
+   yew/magic/white lighting (animation 9364, sound 3226, six logs, variant swap), inspect, inventory
+   extinguish, the already-lit/one-lit/no-tinderbox/fewer-than-six refusals, the magic lantern's
+   +10% rune bonus with the full Raiments (10 essence -> 170 air runes and the bonus message), the
+   Destroy confirmation and the Temple Supplies stock/price (1,500, user-confirmed). Remaining
+   evidence gaps:
+   - Oak/yew energy follows the wiki article's table (5%/10% chance to double an action's energy,
+     caps 1,200 -> 1,260/1,320). The in-game Inspect text says "+5%/+10% energy", and a 2026 wiki
+     talk post says the cap claim is false.
+   - The low-Firemaking refusal reuses the light-source line "You need a Firemaking level of X to
+     light this."; the transcript has no line for the lantern.
+   - The 5% fractional rune rounding (for example 56 base runes x 5%) and the bonus-message
+     frequency beyond the whole-number case are still unverified; the 10% whole-number case above
+     passed. The once-per-craft message text comes from the wiki talk page.
+   - The worn equipment menu exposes only Remove/Examine in this client, so the worn
+     Extinguish/Inspect handlers are unreachable; the inventory menu is the working path.
+   - Extinguishing plays no sound; only the message is on the wiki. The lighting animation
+     (`gotr_light_lantern`) and sound (`skill_light_candle`) are captured.
+   - Felix's purchase tail after "I'd like to buy one." is `tmissing` on the wiki and absent from
+     the captures; the server's lines are unverified. The 1,500-pearl price and 100-pearl sale are
+     known.
+   - The blue/red/purple/green fewer-than-six lines follow the wiki transcript's wording
+     ("You need six blue to light..."), which drops "logs"; the yew and white lines are captured.
+   - Pouch degradation protection and the talisman out-of-250 change are implemented but not
+     statistically verified.
+   - Magic-wardrobe storage and lantern harpooning are not systems this server has.
 
 ## Debug commands
 
@@ -750,6 +777,16 @@ lobby spawns and only the real entrance barrier at `3615,9483`.
 - Red set bonus: a red hat, robe top and robe bottoms with the boots at the air altar made 160
   air runes from 10 rune essence (100 base at 99 Runecrafting plus 60 from the full set) and
   75,000 Runecrafting XP, so the red variants count towards the set and the bonus runes gave no XP.
+- Abyssal lantern: yew and magic logs each lit the lantern with six logs, animation 9364, sound
+  3226 and the matching success line; white logs used the `trail_logs_white` item and produced the
+  white variant. Inspect showed the yew 10% energy and white 10% talisman texts, the inventory
+  Extinguish returned the unlit lantern, and the already-lit/one-lit/no-tinderbox/fewer-than-six
+  refusals all matched the transcript. The Destroy confirmation showed the generic header, the
+  lantern model and the wiki's "find another in the Rewards Rift" text.
+- Magic lantern + full red Raiments at the air altar: 10 rune essence made 170 air runes (100 base +
+  60 Raiments + 10 lantern) and the game message "Your lantern gets you a bonus rune.", confirming
+  base-only additive stacking. The Temple Supplies stock includes the lantern at 1,500 pearls
+  (price user-confirmed).
 
 ## Verification checklist for the live client
 
