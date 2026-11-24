@@ -118,7 +118,12 @@ constructor(private val game: GotrGame, private val objRepo: ObjRepository) : Pl
                 player.mes("GOTR added $count abyssal pearls")
             }
             "essence" -> {
-                val count = (argInt(1) ?: 100).coerceAtLeast(1)
+                val requested = (argInt(1) ?: 100).coerceAtLeast(1)
+                val count = minOf(requested, player.inv.freeSpace())
+                if (count <= 0) {
+                    player.mes("Your inventory is full.")
+                    return
+                }
                 player.invAddOrDrop(objRepo, "obj.gotr_guardian_essence", count)
                 player.mes("GOTR added $count guardian essence")
             }
