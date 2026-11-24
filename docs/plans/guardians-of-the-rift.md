@@ -36,8 +36,12 @@ Decisions recorded 2026-11-23:
   diary), Felix shop via the native omnishop rows (`dbrow.gotr_reward_shop_*` in
   `dbtable.omnishop_shop_data`, so stock, pearl prices and quest variants come from the cache),
   music tracks, collection-log grants and duplicate guards, ring of the elements, amulet of the eye
-  and deposit pool are implemented. Lantern effects, pearl sacrifice, item destroy text and the
-  win/lose summary scoreboard are still open.
+  and deposit pool are implemented. The Raiments of the Eye's 10%-per-piece / 60%-full-set extra
+  rune bonus is implemented for every colour, including the red pieces, for normal, combination and
+  guardian-essence crafts (bonus runes give no XP), and the abyssal dyes recolour and revert the
+  hat, robe top and robe bottoms. Still open: lantern effects (lighting, extinguish, recolours and
+  the log bonuses) and the win/lose summary scoreboard. Pearl sacrifice and item destroy text are
+  implemented (see the open items).
 - **Quest track** not started.
 
 
@@ -638,6 +642,13 @@ Still open / known deviations:
    wired yet; its 24 captured pages are not ported.
 4. **Bank PIN.** The rewards-rift searches are not PIN-guarded because the server has no bank PIN
    system.
+5. **Raiments of the Eye.** The 10%-per-piece / 60%-full-set extra-rune bonus is implemented in
+   `RaimentsOfTheEye`/`RunecraftAction` for normal, combination and guardian-essence crafts, and
+   bonus runes give no XP. The plain, red, blue and green hat, robe top and robe bottoms all count,
+   and the boots complete the set. Abyssal red/green/blue dyes recolour the hat, robe top and robe
+   bottoms (with the OSRS confirmation, same-colour and boots refusals), and dyed pieces revert
+   without returning the dye. Missing: the abyssal lantern's +10%/+20% rune bonus cannot stack
+   because the lantern's lighting and effects are not implemented.
 
 ## Debug commands
 
@@ -729,6 +740,16 @@ one. `RspCycle.queueRebuildLogin` now records the build area of the scene it jus
 sent, so the next tick detects the mismatch and sends a normal rebuild. Verified
 by relogging inside the arena: guardian back at `3613,9501`, apprentices at their
 lobby spawns and only the real entrance barrier at `3615,9483`.
+
+- Raiments of the Eye: the plain hat, robe top and robe bottoms each dyed red with the matching
+  dye (two-item confirmation, then "You successfully dye your ..."), a red hat recoloured blue
+  (the prompt and success name the old colour), the same dye refused on an already-matching colour
+  with "It would be rather wasteful to use the ...", a dye refused on the boots, and a blue hat
+  reverted to plain ("Your Hat of the eye (blue) has been reverted.", dye not returned). The
+  reverted item stayed in its slot.
+- Red set bonus: a red hat, robe top and robe bottoms with the boots at the air altar made 160
+  air runes from 10 rune essence (100 base at 99 Runecrafting plus 60 from the full set) and
+  75,000 Runecrafting XP, so the red variants count towards the set and the bonus runes gave no XP.
 
 ## Verification checklist for the live client
 

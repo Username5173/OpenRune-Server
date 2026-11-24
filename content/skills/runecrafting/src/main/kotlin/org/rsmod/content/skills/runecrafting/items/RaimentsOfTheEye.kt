@@ -7,6 +7,7 @@ object RaimentsOfTheEye {
     private val hatVariants =
         setOf(
             "obj.hat_of_the_eye",
+            "obj.hat_of_the_eye_red",
             "obj.hat_of_the_eye_blue",
             "obj.hat_of_the_eye_green",
         )
@@ -14,6 +15,7 @@ object RaimentsOfTheEye {
     private val topVariants =
         setOf(
             "obj.robe_top_of_the_eye",
+            "obj.robe_top_of_the_eye_red",
             "obj.robe_top_of_the_eye_blue",
             "obj.robe_top_of_the_eye_green",
         )
@@ -21,6 +23,7 @@ object RaimentsOfTheEye {
     private val bottomVariants =
         setOf(
             "obj.robe_bottom_of_the_eye",
+            "obj.robe_bottom_of_the_eye_red",
             "obj.robe_bottom_of_the_eye_blue",
             "obj.robe_bottom_of_the_eye_green",
         )
