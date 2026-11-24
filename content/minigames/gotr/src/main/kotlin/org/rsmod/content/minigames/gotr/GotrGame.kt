@@ -96,6 +96,7 @@ constructor(
     private var nextHugePortal = 0
     private var hugePortalClose = 0
     private var hugeDirection = 0
+    private var powerLocked = false
     private var displayDirty = true
 
     fun memberCount(): Int = members.size
@@ -450,6 +451,9 @@ constructor(
         if (damage > 0) {
             power = (power - damage).coerceAtLeast(0.0)
         }
+        if (powerLocked) {
+            power = target().toDouble()
+        }
         if (powerPercent() >= 100) {
             beginClosing()
             return
@@ -587,6 +591,14 @@ constructor(
     fun phase(): GotrPhase = phase
 
     fun isFullPower(): Boolean = powerPercent() >= 100
+
+    fun togglePowerLock(): Boolean {
+        powerLocked = !powerLocked
+        if (powerLocked) {
+            power = target().toDouble()
+        }
+        return powerLocked
+    }
 
     fun rewardFullBarrierRecharge(player: Player, energy: Int, xp: Int) {
         val usedEnergy = fullRechargeEnergy.getOrDefault(player, 0)

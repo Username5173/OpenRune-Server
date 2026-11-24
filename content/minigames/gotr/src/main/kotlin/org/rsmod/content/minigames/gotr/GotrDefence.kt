@@ -208,6 +208,9 @@ constructor(
 
     fun isCellTile(coords: CoordGrid): Boolean = barriers.keys.any { it.tile == coords }
 
+    fun siteTileForBarrier(coords: CoordGrid): CoordGrid? =
+        barriers.values.firstOrNull { it.visual?.coords == coords }?.site?.tile
+
     fun barrierTier(coords: CoordGrid): Int? =
         barriers.values.firstOrNull { it.site.tile == coords }?.tier
 

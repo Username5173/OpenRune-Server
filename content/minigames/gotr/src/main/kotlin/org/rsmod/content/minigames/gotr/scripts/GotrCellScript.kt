@@ -40,6 +40,16 @@ constructor(private val game: GotrGame, private val defence: GotrDefence) : Plug
                 onOpLocU(station, cell) { assemble(it.loc.coords, catalytic, cell) }
             }
         }
+        for (barrier in BARRIER_TILES) {
+            for (cell in GotrDefenceRules.CELLS + UNCHARGED) {
+                onOpLocU(barrier, cell) {
+                    val tile = defence.siteTileForBarrier(it.loc.coords)
+                    if (tile != null) {
+                        useTile(tile, cell)
+                    }
+                }
+            }
+        }
     }
 
     private suspend fun ProtectedAccess.takeUncharged(amount: Int) {
@@ -279,6 +289,18 @@ constructor(private val game: GotrGame, private val defence: GotrDefence) : Plug
                 "loc.gotr_cell_tile_tier2",
                 "loc.gotr_cell_tile_tier3",
                 "loc.gotr_cell_tile_tier4",
+            )
+
+        val BARRIER_TILES =
+            listOf(
+                "loc.gotr_barrier_tier1",
+                "loc.gotr_barrier_tier1_3x3",
+                "loc.gotr_barrier_tier2",
+                "loc.gotr_barrier_tier2_3x3",
+                "loc.gotr_barrier_tier3",
+                "loc.gotr_barrier_tier3_3x3",
+                "loc.gotr_barrier_tier4",
+                "loc.gotr_barrier_tier4_3x3",
             )
     }
 }

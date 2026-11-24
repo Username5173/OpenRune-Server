@@ -1,7 +1,7 @@
 # Guardians of the Rift + Temple of the Eye — implementation plan
 
 Status: M0–M4 implemented and live-tested; M5 partially implemented; M6 and the quest track
-not started. Last updated 2026-11-24.
+not started. Last updated 2026-11-24 (full M2–M4 live pass plus the login scene-base fix).
 
 Branch: `feature/guardians-of-the-rift`, based on `origin/main` (`fb1d598d`).
 
@@ -24,11 +24,12 @@ Decisions recorded 2026-11-23:
   `PluginPack` implementations (`GotrPluginPack`), so a pack module without one is ignored.
 - **M1** done and live-verified: phases, HUD 746, atmosphere 745, barrier pass/quick-pass/peek/
   visual-effects, remove/deny messages, phase timings and portal pair/timer arguments.
-- **M2** done. Live-verified mining, workbench, cell tables, altar stones + cell charging, altar
-  exit, Great Guardian feeding, barrier placement and guardian assembly. Talisman rolls and
-  strengthening/recharging still need a dedicated live pass.
-- **M3** done. Waves, barrier carriers/headbars, damage, destruction message, guardian combat,
-  fallen guardian spawns, 60% surge. Wave sizes are still the provisional `members + 3` model.
+- **M2** done and live-verified: mining, workbench, cell tables, altar stones + cell charging, altar
+  enter/exit, Great Guardian feeding, barrier placement/strengthening/recharging/repair and guardian
+  assembly. Talisman rolls still need a dedicated live pass.
+- **M3** done and live-verified: waves, barrier carriers/headbars, damage, destruction message,
+  guardian combat, fallen guardian spawns, the 60% surge (50 damage to every standing barrier).
+  Wave sizes are still the provisional `members + 3` model.
 - **M4** done except exact parity for the huge portal return leaf. Portals animate, the first two
   pairs are medium-or-better, agility shortcut and huge-remains access are in.
 - **M5** partial: payout/points, reward rift Search/Check/Big-search, loot table (minus Atlax's
@@ -660,6 +661,10 @@ status after changing state.
 | `::gotr pearls [n]` | Add abyssal pearls (default 500). |
 | `::gotr essence [n]` | Add guardian essence (default 100). |
 | `::gotr cells [n]` | Add `n` of each cell tier (uncharged through overcharged). |
+| `::gotr fragments [n]` | Add `n` guardian fragments (default 24). |
+| `::gotr stones [n]` | Add `n` of each guardian stone. |
+| `::gotr needle` | Add a needle (for the reward-rift abyssal needle). |
+| `::gotr hold` | Toggle the power lock so the Guardian cannot be drained during defence tests. |
 
 ## Live verification 2026-11-24
 
@@ -680,6 +685,29 @@ Verified in the developer client against this branch:
   the item objectbox showing the first reward.
 - Drop-destroy: an Uncharged cell and Guardian essence give the spam line and
   sound 2739, leave no ground item, and the essence is taken one at a time.
+- Cells: a weak cell on an inactive tile, a medium cell strengthening the weak
+  barrier either from the tile or by clicking the barrier visual itself (message,
+  sound 5441, `Medium cell tile` + `Medium Barrier`, one medium consumed), a weak
+  cell recharging the same barrier (message, sound 5428), and a weak barrier
+  destroyed by the 64% surge then repaired with 12 fragments (24→12, tile back to
+  inactive).
+- Guardian assembly: a weak cell on the elemental essence pile spawned a
+  `Weak elemental guardian` that walked to its post; one cell and the pile energy
+  were consumed.
+- Needle on the Rewards Guardian's rift converted a needle into an
+  `Abyssal needle` (26813).
+- Water altar: portal entry faded to `2726,4832` with
+  "You step through the rift and find yourself at the Water Altar."; the altar's
+  exit portal returned to `3615,9491` with "You step through the portal and find
+  yourself back in the temple."
+- Rubble shortcut: climb animation 1148, rubble sounds 2454/2455, landing at
+  `3637,9503`.
+- Worn Amulet of the Eye: the equipment-tab Teleport op moved the player from the
+  arena to `3615,9460`.
+- Felix sell menu with the lantern held: choice2 "Abyssal lantern" / "Nothing."
+  (the placeholder-free branch), and the sale paid 100 pearls.
+- Failure at 64% with a spawned wave: defeat message, 30-second portal grace,
+  rifts closing at +51 and the next lobby.
 
 Bugs found and fixed during this pass: cert-item loot names rendering as "null",
 "1 adventurers" grammar, and a skipped Portal-Guardians-close broadcast when a
@@ -687,7 +715,20 @@ slow cycle jumped past the exact 51-tick check. The huge-mine exit now spawns th
 bottom child loc (which carries the Enter op) and also returns a player who walks
 onto its tile or is still inside when the round ends. The intricate pouch Open
 action also binds both op1 and op2, since the cache leaves op1 null and the old
-op2-only binding did not fire.
+op2-only binding did not fire. Strengthening now also binds the cell use to the
+placed barrier visuals, not only to the tile, so a click on the barrier itself
+strengthens/recharges it.
+
+A separate engine bug surfaced when logging back in inside the arena: the Great
+Guardian, the apprentices and a re-sent entrance barrier all rendered 24 tiles
+north. The login scene is built around the pre-teleport position, then
+`GotrGame.login` teleports the player to the lobby; the server recalculated the
+build area from the lobby but treated the login rebuild as already covering it,
+so the client kept the old scene base while NPC/private-loc packets used the new
+one. `RspCycle.queueRebuildLogin` now records the build area of the scene it just
+sent, so the next tick detects the mismatch and sends a normal rebuild. Verified
+by relogging inside the arena: guardian back at `3613,9501`, apprentices at their
+lobby spawns and only the real entrance barrier at `3615,9483`.
 
 ## Verification checklist for the live client
 

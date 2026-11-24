@@ -58,6 +58,11 @@ constructor(private val game: GotrGame, private val objRepo: ObjRepository) : Pl
                 player.mes("GOTR ${game.statusText()}")
             }
             "status" -> player.mes("GOTR ${game.statusText()}")
+            "hold" -> {
+                val locked = game.togglePowerLock()
+                player.mes("GOTR power lock ${if (locked) "on" else "off"}")
+                player.mes("GOTR ${game.statusText()}")
+            }
             "power" -> {
                 val value = argInt(1)
                 if (value == null) {
@@ -132,6 +137,22 @@ constructor(private val game: GotrGame, private val objRepo: ObjRepository) : Pl
                 }
                 player.mes("GOTR added $count of each cell")
             }
+            "fragments" -> {
+                val count = (argInt(1) ?: 24).coerceAtLeast(1)
+                player.invAddOrDrop(objRepo, "obj.gotr_guardian_fragment", count)
+                player.mes("GOTR added $count guardian fragments")
+            }
+            "stones" -> {
+                val count = (argInt(1) ?: 1).coerceAtLeast(1)
+                for (stone in STONES) {
+                    player.invAddOrDrop(objRepo, stone, count)
+                }
+                player.mes("GOTR added $count of each guardian stone")
+            }
+            "needle" -> {
+                player.invAddOrDrop(objRepo, "obj.needle", 1)
+                player.mes("GOTR added a needle")
+            }
             else -> player.mes(USAGE)
         }
     }
@@ -142,7 +163,15 @@ constructor(private val game: GotrGame, private val objRepo: ObjRepository) : Pl
         const val USAGE =
             "Usage: ::gotr join|start|prep|active|win|fail|status|power <n>|" +
                 "portals <elemental> <catalytic>|huge|wave [n]|points <elemental> [catalytic]|" +
-                "pearls [n]|essence [n]|cells [n]"
+                "pearls [n]|essence [n]|cells [n]|fragments [n]|stones [n]|needle|hold"
+
+        val STONES =
+            listOf(
+                GotrGame.STONE_ELEMENTAL,
+                GotrGame.STONE_CATALYTIC,
+                GotrGame.STONE_POLYELEMENTAL,
+                GotrGame.STONE_POLYCATALYTIC,
+            )
 
         val CELLS =
             listOf(
