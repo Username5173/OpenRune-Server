@@ -48,7 +48,15 @@ class OmnishopScript : PluginScript() {
         if (shop != player.omnishopLastShop) return
         val stock = OmnishopStock.find(shop, index) ?: return
         player.omnishopSelectedId = index
-        runClientScript(INFO_UPDATE.asRSCM(RSCMType.CLIENTSCRIPT), shop, -1, index, stock.description(), 1, 0, 1)
+        runClientScript(
+            INFO_UPDATE.asRSCM(RSCMType.CLIENTSCRIPT),
+            shop,
+            -1,
+            index,
+            stock.description(),
+            true,
+            true,
+        )
     }
 
     internal fun ProtectedAccess.buy(shop: Int, index: Int, option: Int) {
@@ -113,6 +121,6 @@ class OmnishopScript : PluginScript() {
     internal data class ExamineArgs(val obj: Int) : IfScriptArgs
 
     private companion object {
-        const val INFO_UPDATE = "clientscript.omnishop_info_update"
+        const val INFO_UPDATE = "clientscript.[clientscript,omnishop_main_info_setup]"
     }
 }
