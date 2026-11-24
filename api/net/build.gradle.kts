@@ -40,6 +40,7 @@ dependencies {
     implementation(projects.api.script)
     implementation(projects.api.serverConfig)
     implementation(projects.api.totp)
+    implementation(projects.api.utils.utilsMap)
     implementation(projects.engine.annotations)
     implementation(projects.engine.coroutine)
     implementation(projects.engine.events)

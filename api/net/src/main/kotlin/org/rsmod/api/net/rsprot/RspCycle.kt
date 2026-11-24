@@ -15,6 +15,7 @@ import net.rsprot.protocol.game.outgoing.map.util.RebuildRegionZone
 import net.rsprot.protocol.game.outgoing.map.util.ReferenceZone
 import net.rsprot.protocol.message.OutgoingGameMessage
 import org.rsmod.api.registry.region.RegionRegistry
+import org.rsmod.api.utils.map.BuildAreaUtils
 import org.rsmod.game.client.ClientCycle
 import org.rsmod.game.entity.Player
 import org.rsmod.game.region.Region
@@ -57,6 +58,9 @@ class RspCycle(
     }
 
     private fun Player.queueRebuildLogin() {
+        // The login scene is built around these coords. Record that base so a login script that
+        // teleports the player gets a normal rebuild instead of keeping a stale NPC/loc origin.
+        knownBuildArea = BuildAreaUtils.calculateBuildArea(ZoneKey.from(coords))
         val rebuild = RebuildLoginV2(x shr 3, z shr 3, worldArea, playerInfo)
         session.queue(rebuild)
     }
