@@ -54,8 +54,8 @@ constructor(private val shops: Shops, private val shopOps: ShopOperationMap) : P
             shopInv = inventory,
             sideInv = player.inv,
             currency = PEARL_CURRENCY,
-            buyPercentage = 100.0,
-            sellPercentage = 0.0,
+            buyPercentage = 0.0,
+            sellPercentage = 100.0,
             changePercentage = 0.0,
         )
     }
