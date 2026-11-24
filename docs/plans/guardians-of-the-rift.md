@@ -632,8 +632,9 @@ Still open / known deviations:
 2. **Felix's shop interface.** The native Omnishop row is cache-complete, but its buy buttons did
    not react in the client during testing, so the working classic shop over the same stock and
    pearl prices remains in place. Restore the Omnishop only after verifying the buy path live.
-3. **Felix's dye/lantern trades** and Atlax's diary Read are not wired yet. The reward tables,
-   the diary drop and the lantern/dye items are.
+3. **Felix's dye/lantern trades** are wired from the transcript: Talk-to opens the shop or the
+   lantern purchase, and a dye used on him swaps or sells for pearls. Atlax's diary Read is not
+   wired yet; its 24 captured pages are not ported.
 4. **Bank PIN.** The rewards-rift searches are not PIN-guarded because the server has no bank PIN
    system.
 
