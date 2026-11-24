@@ -676,12 +676,16 @@ Verified in the developer client against this branch:
   after the close and the next lobby at +54.
 - Amulet of the Eye teleport to 3615,9460; huge portal entry to 3592,9503 and exit
   through the bottom child portal back to 3608,9500.
+- Intricate pouch: the two-free-slot refusal, the Open action, the loot line and
+  the item objectbox showing the first reward.
 
 Bugs found and fixed during this pass: cert-item loot names rendering as "null",
 "1 adventurers" grammar, and a skipped Portal-Guardians-close broadcast when a
 slow cycle jumped past the exact 51-tick check. The huge-mine exit now spawns the
 bottom child loc (which carries the Enter op) and also returns a player who walks
-onto its tile or is still inside when the round ends.
+onto its tile or is still inside when the round ends. The intricate pouch Open
+action also binds both op1 and op2, since the cache leaves op1 null and the old
+op2-only binding did not fire.
 
 ## Verification checklist for the live client
 

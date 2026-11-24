@@ -11,6 +11,7 @@ import org.rsmod.api.invtx.invTransaction
 import org.rsmod.api.invtx.select
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.random.GameRandom
+import org.rsmod.api.script.onOpHeld1
 import org.rsmod.api.script.onOpHeld2
 import org.rsmod.content.interfaces.collectionlog.CollectionLog
 import org.rsmod.content.minigames.gotr.gotrBagObtained
@@ -22,6 +23,7 @@ internal class GotrIntricatePouchScript
 @Inject
 constructor(private val random: GameRandom) : PluginScript() {
     override fun ScriptContext.startup() {
+        onOpHeld1(POUCH) { open(it.slot) }
         onOpHeld2(POUCH) { open(it.slot) }
     }
 
