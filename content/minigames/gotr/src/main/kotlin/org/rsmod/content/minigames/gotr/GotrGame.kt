@@ -289,6 +289,7 @@ constructor(
             beginLobby()
         }
         reconcileMembers()
+        defence.tickRisingGuardians()
         for (player in playerList.toList()) {
             if (!player.gotrPortalBottomVisible) {
                 continue

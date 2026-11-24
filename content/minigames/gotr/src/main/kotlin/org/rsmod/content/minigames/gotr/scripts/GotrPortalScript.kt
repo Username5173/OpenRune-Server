@@ -151,15 +151,15 @@ constructor(private val game: GotrGame, private val hud: GotrHud) : PluginScript
             return
         }
         val start = player.coords
-        anim("seq.death_human_climbing_down")
-        delay(10)
+        anim("seq.death_human_climbing_down", 10)
+        delay(1)
         soundSynth(SynthType(RUBBLE_SOUND), loops = 6, delay = 19)
         exactMove(
             start = start,
             end = destination,
             delay1 = 0,
             delay2 = CLIMB_CYCLES,
-            dir = if (destination.x > start.x) 1536 else 512,
+            dir = 512,
         )
         soundSynth(SynthType(RUBBLE_LANDING_SOUND), delay = CLIMB_CYCLES)
     }

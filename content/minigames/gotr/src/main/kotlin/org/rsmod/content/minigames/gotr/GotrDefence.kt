@@ -19,6 +19,7 @@ import org.rsmod.game.hit.Hitmark
 import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocInfo
 import org.rsmod.game.loc.LocShape
+import org.rsmod.game.seq.EntitySeq
 import org.rsmod.map.CoordGrid
 import org.rsmod.routefinder.loc.LocLayerConstants
 
@@ -136,14 +137,14 @@ constructor(
             nextWave = nextWaveTick(elapsedActiveTicks)
         }
         for (guardian in guardians.toList()) {
-            if (guardian.hp <= 0) {
+            if (guardian.hp <= 0 || !guardian.risen) {
                 continue
             }
             val target = creatures.filter { it.hp > 0 }.minByOrNull { distance(guardian.npc, it.npc) }
             if (target != null) {
                 fight(guardian, target)
             } else {
-                walkTowards(guardian, CoordGrid(if (guardian.catalytic) 3606 else 3623, 9514, 0))
+                walkTowards(guardian, guardian.post)
             }
         }
         var powerDamage = 0
@@ -204,6 +205,19 @@ constructor(
         creatures.removeAll { it.hp <= 0 }
         guardians.removeAll { it.hp <= 0 }
         return powerDamage
+    }
+
+    fun tickRisingGuardians() {
+        for (guardian in guardians.toList()) {
+            if (guardian.hp <= 0 || guardian.risen || clock.cycle < guardian.risingUntil) {
+                continue
+            }
+            guardian.risen = true
+            guardian.npc.pendingSequence = EntitySeq.NULL
+            guardian.npc.infoProtocol.setSequence(-1, RISEN_RESET_DELAY)
+            guardian.post = randomPost()
+            walkTowards(guardian, guardian.post)
+        }
     }
 
     fun isCellTile(coords: CoordGrid): Boolean = barriers.keys.any { it.tile == coords }
@@ -279,7 +293,7 @@ constructor(
             return false
         }
         val symbols = if (catalytic) CATALYTIC_GUARDIANS else ELEMENTAL_GUARDIANS
-        val npc = spawnNpc(symbols[tier - 1], start)
+        val npc = spawnNpc(symbols[tier - 1], start.translateZ(2))
         val fighter =
             Fighter(
                 npc = npc,
@@ -289,13 +303,13 @@ constructor(
                 range = if (catalytic) 7 else 1,
                 catalytic = catalytic,
                 species = null,
+                risingUntil = clock.cycle + RISE_TICKS,
             )
         npc.baseHitpointsLvl = fighter.hp
         npc.hitpoints = fighter.hp
         npc.anim("seq.rift_guardian_spawn")
-        fighter.nextAttack = clock.cycle + 4
+        fighter.nextAttack = clock.cycle + RISE_TICKS
         guardians += fighter
-        walkTowards(fighter, CoordGrid(if (catalytic) 3606 else 3623, 9514, 0))
         return true
     }
 
@@ -560,6 +574,13 @@ constructor(
     private fun nextWaveTick(elapsed: Int): Int =
         (elapsed / GotrRules.WAVE_TICKS + 1) * GotrRules.WAVE_TICKS
 
+    private fun randomPost(): CoordGrid =
+        CoordGrid(
+            POST_MIN_X + random.of(POST_MAX_X - POST_MIN_X + 1),
+            POST_MIN_Z + random.of(POST_MAX_Z - POST_MIN_Z + 1),
+            0,
+        )
+
     private fun rectangleDistance(
         ax: Int,
         az: Int,
@@ -584,6 +605,9 @@ constructor(
         var nextAttack: Int = 0,
         var nextRoute: Int = 0,
         var retaliation: Fighter? = null,
+        var risingUntil: Int = 0,
+        var risen: Boolean = false,
+        var post: CoordGrid = CoordGrid.NULL,
     )
 
     private data class Site(
@@ -631,6 +655,12 @@ constructor(
         const val FALLEN_GUARDIAN = "loc.gotr_fallen_guardian"
         const val FALLEN_GUARDIAN_TICKS = 28
         const val HIT_CHANCE = 60
+        const val RISE_TICKS = 4
+        const val RISEN_RESET_DELAY = 95
+        const val POST_MIN_X = 3605
+        const val POST_MAX_X = 3626
+        const val POST_MIN_Z = 9512
+        const val POST_MAX_Z = 9517
         const val SLEEP_SEQ = "seq.portal_guardian_sleep"
         const val SLEEP_LOOP_SEQ = "seq.portal_guardian_sleep_loop"
         const val WAKEUP_SEQ = "seq.portal_guardian_wakeup"
