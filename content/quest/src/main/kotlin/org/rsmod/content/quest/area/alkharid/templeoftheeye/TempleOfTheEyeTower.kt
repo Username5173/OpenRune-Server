@@ -774,8 +774,11 @@ public suspend fun Dialogue.greatGuardianDialogue(quest: TempleOfTheEye) {
         greatGuardian(neutral, "The rift is closed, for now. You should return to Archmage Sedridor.")
         return
     }
-    greatGuardian(neutral, "Humans, use the cells. Protect me while I close the rift.")
-    chatPlayer(quiz, "Cells?")
+    if (quest.tutorialStep.get(player) == 0) {
+        greatGuardian(neutral, "Humans, use the cells. Protect me while I close the rift.")
+        chatPlayer(quiz, "Cells?")
+        quest.tutorialStep.set(player, 1)
+    }
     greatGuardian(
         neutral,
         "The cells contain runic energy. Place them in the barriers and the guardians. Together, " +

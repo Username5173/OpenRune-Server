@@ -6,7 +6,6 @@ import org.rsmod.api.invtx.invDel
 import org.rsmod.api.player.dialogue.Dialogue
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.protect.ProtectedAccess
-import org.rsmod.api.player.protect.forcedWalk
 import org.rsmod.api.player.stat.statBase
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.content.quest.manager.menu
@@ -1090,14 +1089,12 @@ internal suspend fun TempleOfTheEye.touchAbyssalEnergy(access: ProtectedAccess, 
             access.mes("The energies around the rift settle into a clear pattern.")
             return
         }
-        access.forcedWalk(DARK_MAGE_STAND, crossTiles = 10)
-        access.faceSquare(darkMage.coords)
-        access.startDarkMageDialogue(darkMage)
+        access.delay(1)
+        interactWith(access.player, darkMage)
     }
 }
 
 private val DARK_MAGE_POS = CoordGrid(3039, 4834, 0)
-private val DARK_MAGE_STAND = CoordGrid(3039, 4835, 0)
 private const val DARK_MAGE = "npc.rcu_zammy_mage2"
 
 private suspend fun Dialogue.darkMageReclaimIncantation(quest: TempleOfTheEye) {

@@ -6,6 +6,7 @@ import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.types.aconverted.SpotanimType
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.interact.NpcInteractions
 import org.rsmod.api.player.stat.statBase
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.repo.loc.LocRepository
@@ -25,8 +26,10 @@ import org.rsmod.content.quest.manager.rewards
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.util.PathingEntityCommon
+import org.rsmod.game.interact.InteractionOp
 import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocShape
+import org.rsmod.game.map.Direction
 import org.rsmod.map.CoordGrid
 import org.rsmod.map.zone.ZoneKey
 import org.rsmod.plugin.scripts.ScriptContext
@@ -41,6 +44,7 @@ constructor(
     private val locRepo: LocRepository,
     private val worldRepo: WorldRepository,
     private val collision: CollisionFlagMap,
+    private val interactions: NpcInteractions,
     private val enterTheAbyss: EnterTheAbyss,
 ) :
     QuestScript(
@@ -117,14 +121,7 @@ constructor(
         if (player.coords.x !in 2380..2500 || player.coords.z !in 5620..5760) {
             return
         }
-        val existing =
-            npcRepo
-                .findAll(ZoneKey.from(player.coords), ACTOR_ZONE_RADIUS)
-                .filter { it.visType.internalName in ACTOR_TYPES }
-                .toList()
-        for (npc in existing) {
-            npcRepo.del(npc, Int.MAX_VALUE)
-        }
+        clearTempleActors()
         spawnTempleActors(player)
     }
 
@@ -271,15 +268,26 @@ constructor(
         npc.movementLocked = true
         if (face != null) {
             npc.faceSquare(face)
+            npc.respawnDir = directionTo(coords, face)
         }
         npcRepo.add(npc, SCENE_NPC_LIFESPAN)
         return npc
+    }
+
+    private fun directionTo(from: CoordGrid, to: CoordGrid): Direction {
+        val dx = (to.x - from.x).coerceIn(-1, 1)
+        val dz = (to.z - from.z).coerceIn(-1, 1)
+        return Direction.entries.first { it.xOff == dx && it.zOff == dz }
     }
 
     internal fun findNpc(type: String, around: CoordGrid, radius: Int = 2): Npc? =
         npcRepo
             .findAll(ZoneKey.from(around), radius)
             .firstOrNull { it.visType.internalName == type && it.coords.level == around.level }
+
+    internal fun interactWith(player: Player, npc: Npc) {
+        interactions.interact(player, npc, InteractionOp.Op1)
+    }
 
     internal fun moveSceneNpc(npc: Npc, dest: CoordGrid, face: CoordGrid? = null) {
         PathingEntityCommon.telejump(npc, collision, dest)
@@ -295,7 +303,7 @@ constructor(
     internal fun clearTempleActors() {
         val existing =
             npcRepo
-                .findAll(ZoneKey.from(TEMPLE_CENTER), ACTOR_ZONE_RADIUS)
+                .findAll(ZoneKey.from(TEMPLE_CENTER), TEMPLE_ACTOR_RADIUS)
                 .filter { it.visType.internalName in ACTOR_TYPES }
                 .toList()
         for (npc in existing) {
@@ -332,7 +340,7 @@ constructor(
                 RIFT_CORE,
                 "loc.gotr_abyssal_rift",
                 Int.MAX_VALUE,
-                LocAngle.North,
+                LocAngle.West,
                 LocShape.CentrepieceStraight,
             )
         }
@@ -433,10 +441,10 @@ constructor(
         val TempleArrival = CoordGrid(2400, 5637, 0)
 
         const val TempleNpcLifespan = 10_000
-        const val ACTOR_ZONE_RADIUS = 3
+        const val TEMPLE_ACTOR_RADIUS = 10
         const val SCENE_NPC_LIFESPAN = 1_000
         val TOWER_PORTAL = CoordGrid(3104, 9574, 0)
-        val TEMPLE_CENTER = CoordGrid(2400, 5670, 0)
+        val TEMPLE_CENTER = CoordGrid(2440, 5690, 0)
         val RIFT_TUBE_TILES =
             listOf(CoordGrid(2397, 5684, 0), CoordGrid(2398, 5684, 0), CoordGrid(2399, 5684, 0))
         val RIFT_CORE = CoordGrid(2396, 5686, 0)
@@ -446,6 +454,10 @@ constructor(
                 "npc.tote_tamara_temple",
                 "npc.tote_felix_temple",
                 "npc.tote_cordelia_temple",
+                "npc.tote_persten_cutscene",
+                "npc.tote_tamara_cutscene",
+                "npc.tote_felix_cutscene",
+                "npc.tote_cordelia_cutscene",
                 "npc.tote_great_guardian",
                 "npc.tote_great_guardian_noop",
             )
