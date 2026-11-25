@@ -17387,3 +17387,69 @@ huntRange = 4
 "param.death_anim"="seq.abyssal_walker_death"
 "param.npc_attack_type"="category.attacktype_crush"
 "param.attack_sound"=233
+
+[[npc]]
+id = "npc.tote_persten_alkharid_parent"
+inherit = "npc.tote_persten_alkharid_parent"
+wanderRange = 3
+respawnDir = "South"
+
+[[npc]]
+id = "npc.tote_persten_tower_parent"
+inherit = "npc.tote_persten_tower_parent"
+wanderRange = 2
+respawnDir = "West"
+
+[[npc]]
+id = "npc.tote_cordelia_wizard_tower_parent"
+inherit = "npc.tote_cordelia_wizard_tower_parent"
+wanderRange = 2
+respawnDir = "South"
+
+[[npc]]
+id = "npc.tote_felix_wizard_tower_parent"
+inherit = "npc.tote_felix_wizard_tower_parent"
+wanderRange = 2
+respawnDir = "SouthWest"
+
+[[npc]]
+id = "npc.tote_tamara_wizard_tower_parent"
+inherit = "npc.tote_tamara_wizard_tower_parent"
+wanderRange = 2
+respawnDir = "East"
+
+[[npc]]
+id = "npc.traiborn"
+inherit = "npc.traiborn"
+wanderRange = 0
+respawnDir = "North"
+
+[[npc]]
+id = "npc.tote_great_guardian"
+inherit = "npc.tote_great_guardian"
+wanderRange = 0
+respawnDir = "North"
+
+[[npc]]
+id = "npc.tote_persten_temple"
+inherit = "npc.tote_persten_temple"
+wanderRange = 2
+respawnDir = "South"
+
+[[npc]]
+id = "npc.tote_tamara_temple"
+inherit = "npc.tote_tamara_temple"
+wanderRange = 2
+respawnDir = "South"
+
+[[npc]]
+id = "npc.tote_felix_temple"
+inherit = "npc.tote_felix_temple"
+wanderRange = 2
+respawnDir = "South"
+
+[[npc]]
+id = "npc.tote_cordelia_temple"
+inherit = "npc.tote_cordelia_temple"
+wanderRange = 2
+respawnDir = "South"

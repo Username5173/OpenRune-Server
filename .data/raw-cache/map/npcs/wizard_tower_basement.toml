@@ -8,7 +8,7 @@ coords = "0_48_149_31_35"
 
 [[spawn]]
 npc = "npc.tote_persten_tower_parent"
-coords = "0_48_149_33_36"
+coords = "0_48_149_33_34"
 
 [[spawn]]
 npc = "npc.wizard"

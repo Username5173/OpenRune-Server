@@ -20,6 +20,7 @@ import org.rsmod.content.quest.manager.rewards
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.map.CoordGrid
+import org.rsmod.map.zone.ZoneKey
 import org.rsmod.plugin.scripts.ScriptContext
 
 @Singleton
@@ -90,22 +91,37 @@ constructor(
         onOpHeld5(StrongCupOfTea) { startDialogue { destroyStrongCupOfTea() } }
 
         onPlayerLogin {
-            respawnTempleActors(player)
+            refreshTempleActors(player)
         }
     }
 
-    private fun respawnTempleActors(player: Player) {
+    internal fun refreshTempleActors(player: Player) {
         if (player.coords.x !in 2380..2500 || player.coords.z !in 5620..5760) {
             return
         }
-        val stage = stage(player)
-        if (stage in Stage.Temple..Stage.Tutorial) {
-            spawnTempleNpc("npc.tote_persten_temple", CoordGrid(2398, 5637, 0))
-            spawnTempleNpc("npc.tote_tamara_temple", CoordGrid(2398, 5635, 0))
-            spawnTempleNpc("npc.tote_felix_temple", CoordGrid(2399, 5635, 0))
-            spawnTempleNpc("npc.tote_cordelia_temple", CoordGrid(2400, 5635, 0))
+        val existing =
+            npcRepo
+                .findAll(ZoneKey.from(player.coords), ACTOR_ZONE_RADIUS)
+                .filter { it.visType.internalName in ACTOR_TYPES }
+                .toList()
+        for (npc in existing) {
+            npcRepo.del(npc, Int.MAX_VALUE)
         }
-        if (stage >= Stage.Tutorial) {
+        spawnTempleActors(player)
+    }
+
+    private fun spawnTempleActors(player: Player) {
+        val stage = stage(player)
+        if (stage in Stage.Temple until Stage.RiftCutscene) {
+            spawnTempleNpc("npc.tote_persten_temple", CoordGrid(2400, 5667, 0))
+            spawnTempleNpc("npc.tote_tamara_temple", CoordGrid(2384, 5657, 0))
+            spawnTempleNpc("npc.tote_felix_temple", CoordGrid(2401, 5644, 0))
+            spawnTempleNpc("npc.tote_cordelia_temple", CoordGrid(2398, 5676, 0))
+        }
+        if (stage >= Stage.RiftCutscene) {
+            spawnTempleNpc("npc.tote_tamara_temple", CoordGrid(2462, 5734, 0))
+            spawnTempleNpc("npc.tote_felix_temple", CoordGrid(2464, 5712, 0))
+            spawnTempleNpc("npc.tote_cordelia_temple", CoordGrid(2466, 5733, 0))
             spawnTempleNpc("npc.tote_great_guardian", CoordGrid(2461, 5725, 0))
         }
     }
@@ -318,6 +334,15 @@ constructor(
         val TempleArrival = CoordGrid(2400, 5637, 0)
 
         const val TempleNpcLifespan = 10_000
+        const val ACTOR_ZONE_RADIUS = 3
+        val ACTOR_TYPES =
+            setOf(
+                "npc.tote_persten_temple",
+                "npc.tote_tamara_temple",
+                "npc.tote_felix_temple",
+                "npc.tote_cordelia_temple",
+                "npc.tote_great_guardian",
+            )
         val TowerQuestStages = Stage.WizardTower..Stage.Complete
         val TempleQuestStages = Stage.TempleCutscene..Stage.Complete
 

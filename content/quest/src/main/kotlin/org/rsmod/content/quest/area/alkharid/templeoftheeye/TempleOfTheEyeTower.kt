@@ -298,11 +298,8 @@ private suspend fun Dialogue.incantationCutscene(quest: TempleOfTheEye) {
     cutscenePersten(happy, "Alright! Ready to make history?")
     cutsceneTamara(happy, "Let's go!")
     access.telejump(TempleOfTheEye.TempleArrival)
-    quest.spawnTempleNpc("npc.tote_persten_temple", CoordGrid(2398, 5637, 0))
-    quest.spawnTempleNpc("npc.tote_tamara_temple", CoordGrid(2398, 5635, 0))
-    quest.spawnTempleNpc("npc.tote_felix_temple", CoordGrid(2399, 5635, 0))
-    quest.spawnTempleNpc("npc.tote_cordelia_temple", CoordGrid(2400, 5635, 0))
     quest.setStage(access, TempleOfTheEye.Stage.Temple)
+    quest.refreshTempleActors(player)
     mesbox("The five of you exit the portal at a strange, watery place.")
     perstenTemple(quiz, "Well this is... unexpected.")
     cordeliaTemple(confused, "Where are we?")
@@ -1006,7 +1003,7 @@ private suspend fun Dialogue.riftCutscene(quest: TempleOfTheEye) {
     mesbox("Abyssal creatures begin coming out of the rift.")
     cordeliaTemple(angry, "You don't belong in this temple, accursed filth!")
     mesbox("Cordelia casts a powerful spell that instantly kills all the invading creatures. Suddenly, the Great Guardian appears from the centre of the Temple.")
-    quest.spawnTempleNpc("npc.tote_great_guardian", CoordGrid(2461, 5725, 0))
+    quest.refreshTempleActors(player)
     greatGuardian(
         neutral,
         "And so the rift to the Scar is open once more. Humans, fight with us. Let us hold back " +
