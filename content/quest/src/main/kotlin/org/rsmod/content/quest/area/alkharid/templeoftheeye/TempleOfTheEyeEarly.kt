@@ -6,11 +6,13 @@ import org.rsmod.api.invtx.invDel
 import org.rsmod.api.player.dialogue.Dialogue
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.protect.forcedWalk
 import org.rsmod.api.player.stat.statBase
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.content.quest.manager.menu
 import org.rsmod.content.quest.manager.startQuestPrompt
 import org.rsmod.game.entity.Player
+import org.rsmod.map.CoordGrid
 
 private suspend fun Dialogue.persten(anim: MesAnimType, text: String) =
     chatNpcSpecific("Wizard Persten", "npc.tote_persten_alkharid_child", anim, text)
@@ -1082,9 +1084,21 @@ internal suspend fun TempleOfTheEye.touchAbyssalEnergy(access: ProtectedAccess, 
     if (access.energyProgress() == ABYSSAL_ENERGY_NAMES.size) {
         access.setEnergyVarbits(0)
         setStage(access, TempleOfTheEye.Stage.PuzzleSolved)
-        access.mes("The energies around the rift settle into a clear pattern.")
+        access.soundSynth("synth.lore_goad_4")
+        val darkMage = findNpc(DARK_MAGE, DARK_MAGE_POS, radius = 2)
+        if (darkMage == null) {
+            access.mes("The energies around the rift settle into a clear pattern.")
+            return
+        }
+        access.forcedWalk(DARK_MAGE_STAND, crossTiles = 10)
+        access.faceSquare(darkMage.coords)
+        access.startDarkMageDialogue(darkMage)
     }
 }
+
+private val DARK_MAGE_POS = CoordGrid(3039, 4834, 0)
+private val DARK_MAGE_STAND = CoordGrid(3039, 4835, 0)
+private const val DARK_MAGE = "npc.rcu_zammy_mage2"
 
 private suspend fun Dialogue.darkMageReclaimIncantation(quest: TempleOfTheEye) {
     chatPlayer(quiz, "About that incantation...")

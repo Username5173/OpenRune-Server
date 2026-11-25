@@ -2,10 +2,15 @@ package org.rsmod.content.quest.area.alkharid.templeoftheeye
 
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
+import dev.openrune.types.aconverted.SpotanimType
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.stat.statBase
 import org.rsmod.api.player.vars.boolVarBit
+import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.repo.npc.NpcRepository
+import org.rsmod.api.repo.world.WorldRepository
 import org.rsmod.api.script.onOpHeld1
 import org.rsmod.api.script.onOpHeld5
 import org.rsmod.api.script.onOpLoc1
@@ -19,9 +24,13 @@ import org.rsmod.content.quest.manager.QuestScript
 import org.rsmod.content.quest.manager.rewards
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
+import org.rsmod.game.entity.util.PathingEntityCommon
+import org.rsmod.game.loc.LocAngle
+import org.rsmod.game.loc.LocShape
 import org.rsmod.map.CoordGrid
 import org.rsmod.map.zone.ZoneKey
 import org.rsmod.plugin.scripts.ScriptContext
+import org.rsmod.routefinder.collision.CollisionFlagMap
 
 @Singleton
 class TempleOfTheEye
@@ -29,6 +38,9 @@ class TempleOfTheEye
 constructor(
     private val requirements: QuestRequirementResolver,
     private val npcRepo: NpcRepository,
+    private val locRepo: LocRepository,
+    private val worldRepo: WorldRepository,
+    private val collision: CollisionFlagMap,
     private val enterTheAbyss: EnterTheAbyss,
 ) :
     QuestScript(
@@ -91,6 +103,12 @@ constructor(
         onOpHeld5(StrongCupOfTea) { startDialogue { destroyStrongCupOfTea() } }
 
         onPlayerLogin {
+            if (stage(player) >= Stage.TempleCutscene) {
+                openTowerPortal()
+            }
+            if (stage(player) >= Stage.RiftCutscene) {
+                openTempleRift()
+            }
             refreshTempleActors(player)
         }
     }
@@ -248,6 +266,87 @@ constructor(
         npcRepo.add(Npc(type, coords), TempleNpcLifespan)
     }
 
+    internal fun spawnSceneNpc(type: String, coords: CoordGrid, face: CoordGrid? = null): Npc {
+        val npc = Npc(type, coords)
+        npc.movementLocked = true
+        if (face != null) {
+            npc.faceSquare(face)
+        }
+        npcRepo.add(npc, SCENE_NPC_LIFESPAN)
+        return npc
+    }
+
+    internal fun findNpc(type: String, around: CoordGrid, radius: Int = 2): Npc? =
+        npcRepo
+            .findAll(ZoneKey.from(around), radius)
+            .firstOrNull { it.visType.internalName == type && it.coords.level == around.level }
+
+    internal fun moveSceneNpc(npc: Npc, dest: CoordGrid, face: CoordGrid? = null) {
+        PathingEntityCommon.telejump(npc, collision, dest)
+        if (face != null) {
+            npc.faceSquare(face)
+        }
+    }
+
+    internal fun removeSceneNpc(npc: Npc) {
+        npcRepo.del(npc, Int.MAX_VALUE)
+    }
+
+    internal fun clearTempleActors() {
+        val existing =
+            npcRepo
+                .findAll(ZoneKey.from(TEMPLE_CENTER), ACTOR_ZONE_RADIUS)
+                .filter { it.visType.internalName in ACTOR_TYPES }
+                .toList()
+        for (npc in existing) {
+            npcRepo.del(npc, Int.MAX_VALUE)
+        }
+    }
+
+    internal fun openTowerPortal() {
+        if (!locRepo.findLoc(TOWER_PORTAL, "loc.tote_portal_to_gotr_noop")) {
+            locRepo.add(
+                TOWER_PORTAL,
+                "loc.tote_portal_to_gotr_noop",
+                Int.MAX_VALUE,
+                LocAngle.East,
+                LocShape.CentrepieceStraight,
+            )
+        }
+    }
+
+    internal fun openTempleRift() {
+        for (coords in RIFT_TUBE_TILES) {
+            if (!locRepo.findLoc(coords, "loc.fx_warp01_tube01")) {
+                locRepo.add(
+                    coords,
+                    "loc.fx_warp01_tube01",
+                    Int.MAX_VALUE,
+                    LocAngle.East,
+                    LocShape.CentrepieceStraight,
+                )
+            }
+        }
+        if (!locRepo.findLoc(RIFT_CORE, "loc.gotr_abyssal_rift")) {
+            locRepo.add(
+                RIFT_CORE,
+                "loc.gotr_abyssal_rift",
+                Int.MAX_VALUE,
+                LocAngle.North,
+                LocShape.CentrepieceStraight,
+            )
+        }
+    }
+
+    internal fun spotanimAt(spotanim: String, coords: CoordGrid, height: Int = 0, delay: Int = 0) {
+        worldRepo.spotanimMap(
+            SpotanimType(spotanim.asRSCM(RSCMType.SPOTANIM)),
+            coords,
+            height,
+            delay,
+        )
+    }
+
     private suspend fun ProtectedAccess.talkToPersten(npc: Npc) {
         startPerstenDialogue(npc)
     }
@@ -335,6 +434,12 @@ constructor(
 
         const val TempleNpcLifespan = 10_000
         const val ACTOR_ZONE_RADIUS = 3
+        const val SCENE_NPC_LIFESPAN = 1_000
+        val TOWER_PORTAL = CoordGrid(3104, 9574, 0)
+        val TEMPLE_CENTER = CoordGrid(2400, 5670, 0)
+        val RIFT_TUBE_TILES =
+            listOf(CoordGrid(2397, 5684, 0), CoordGrid(2398, 5684, 0), CoordGrid(2399, 5684, 0))
+        val RIFT_CORE = CoordGrid(2396, 5686, 0)
         val ACTOR_TYPES =
             setOf(
                 "npc.tote_persten_temple",
@@ -342,6 +447,7 @@ constructor(
                 "npc.tote_felix_temple",
                 "npc.tote_cordelia_temple",
                 "npc.tote_great_guardian",
+                "npc.tote_great_guardian_noop",
             )
         val TowerQuestStages = Stage.WizardTower..Stage.Complete
         val TempleQuestStages = Stage.TempleCutscene..Stage.Complete
