@@ -1,0 +1,465 @@
+package org.rsmod.content.quest.area.alkharid.templeoftheeye
+
+import jakarta.inject.Inject
+import jakarta.inject.Singleton
+import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.stat.statBase
+import org.rsmod.api.player.vars.boolVarBit
+import org.rsmod.api.repo.npc.NpcRepository
+import org.rsmod.api.script.onOpHeld1
+import org.rsmod.api.script.onOpHeld5
+import org.rsmod.api.script.onOpLoc1
+import org.rsmod.api.script.onOpNpc1
+import org.rsmod.api.script.onOpNpcU
+import org.rsmod.api.script.onPlayerLogin
+import org.rsmod.content.quest.manager.ItemRewardDisplay
+import org.rsmod.content.quest.manager.Quest
+import org.rsmod.content.quest.manager.QuestRequirementResolver
+import org.rsmod.content.quest.manager.QuestScript
+import org.rsmod.content.quest.manager.rewards
+import org.rsmod.game.entity.Npc
+import org.rsmod.game.entity.Player
+import org.rsmod.map.CoordGrid
+import org.rsmod.plugin.scripts.ScriptContext
+
+@Singleton
+class TempleOfTheEye
+@Inject
+constructor(
+    private val requirements: QuestRequirementResolver,
+    private val npcRepo: NpcRepository,
+) :
+    QuestScript(
+        "quest_templeoftheeye",
+        "varp.tote_primary",
+        rewards {
+            xp("stat.runecrafting", 5_000.0)
+            extra("Access to the Guardians of the Rift minigame")
+            extra("A medium pouch (if you don't already have one)")
+        },
+        ItemRewardDisplay("obj.rcu_pouch_medium", zoom = 500),
+        questVarbit = "varbit.tote",
+    ) {
+
+    private var Player.owedPouch by boolVarBit("varbit.tote_owed_pouch")
+
+    internal val puzzleOrder = quest.attribute("ABYSS_ENERGY_ORDER", 0)
+    internal val tutorialStep = quest.attribute("RIFT_TUTORIAL_STEP", 0)
+
+    override fun ScriptContext.init() {
+        check(quest.maxSteps == Stage.Complete) {
+            "Temple of the Eye end state is ${quest.maxSteps} in the cache dbrow, " +
+                "but the script completes at ${Stage.Complete}."
+        }
+
+        onOpNpc1(PerstenAlKharid) { talkToPersten(it.npc) }
+        onOpNpc1(MageOfZamorak) { talkToMageOfZamorak(it.npc) }
+        onOpNpc1(MageOfZamorakChild) { talkToMageOfZamorak(it.npc) }
+        onOpNpcU(MageOfZamorak) { useItemOnMageOfZamorak(it.npc, it.objType.internalName) }
+        onOpNpcU(MageOfZamorakChild) { useItemOnMageOfZamorak(it.npc, it.objType.internalName) }
+        onOpNpc1(TeaSeller) { talkToTeaSeller(it.npc) }
+        onOpNpcU(DarkMage) { useItemOnDarkMage(it.npc, it.objType.internalName) }
+
+        onOpNpc1("npc.tote_persten_temple") {
+            startDialogue(it.npc) { templePerstenDialogue(this@TempleOfTheEye) }
+        }
+        onOpNpc1("npc.tote_cordelia_wizard_tower_child") {
+            startDialogue(it.npc) { towerApprenticeDialogue(this@TempleOfTheEye, "cordelia") }
+        }
+        onOpNpc1("npc.tote_felix_wizard_tower_child") {
+            startDialogue(it.npc) { towerApprenticeDialogue(this@TempleOfTheEye, "felix") }
+        }
+        onOpNpc1("npc.tote_tamara_wizard_tower_child") {
+            startDialogue(it.npc) { towerApprenticeDialogue(this@TempleOfTheEye, "tamara") }
+        }
+        onOpNpc1("npc.tote_cordelia_temple") { startTempleApprenticeDialogue(it.npc, "cordelia") }
+        onOpNpc1("npc.tote_felix_temple") { startTempleApprenticeDialogue(it.npc, "felix") }
+        onOpNpc1("npc.tote_tamara_temple") { startTempleApprenticeDialogue(it.npc, "tamara") }
+        onOpNpc1("npc.tote_great_guardian") { startGreatGuardianDialogue(it.npc) }
+
+        for ((energy, loc) in AbyssalEnergies) {
+            onOpLoc1(loc) { this@TempleOfTheEye.touchAbyssalEnergy(this, energy) }
+        }
+
+        onOpHeld1(EyeAmulet) { startDialogue { inspectEyeAmulet() } }
+        onOpHeld5(EyeAmulet) { startDialogue { destroyEyeAmulet() } }
+        onOpHeld1(AbyssalIncantation) { startDialogue { readAbyssalIncantation() } }
+        onOpHeld5(AbyssalIncantation) { startDialogue { destroyAbyssalIncantation() } }
+        onOpHeld1(StrongCupOfTea) { startDialogue { drinkStrongCupOfTea() } }
+        onOpHeld5(StrongCupOfTea) { startDialogue { destroyStrongCupOfTea() } }
+
+        onPlayerLogin { respawnTempleActors(player) }
+    }
+
+    private fun respawnTempleActors(player: Player) {
+        if (player.coords.x !in 2380..2500 || player.coords.z !in 5620..5760) {
+            return
+        }
+        val stage = stage(player)
+        if (stage in Stage.Temple..Stage.Tutorial) {
+            spawnTempleNpc("npc.tote_persten_temple", CoordGrid(2398, 5637, 0))
+            spawnTempleNpc("npc.tote_tamara_temple", CoordGrid(2398, 5635, 0))
+            spawnTempleNpc("npc.tote_felix_temple", CoordGrid(2399, 5635, 0))
+            spawnTempleNpc("npc.tote_cordelia_temple", CoordGrid(2400, 5635, 0))
+        }
+        if (stage >= Stage.Tutorial) {
+            spawnTempleNpc("npc.tote_great_guardian", CoordGrid(2461, 5725, 0))
+        }
+    }
+
+    override fun subTitle(): String =
+        "talking to <col=800000>Wizard Persten</col> north of <col=800000>Al Kharid</col>."
+
+    override fun questLog(player: ProtectedAccess) =
+        questJournal(player) {
+            description(
+                "<red>Wizard Persten</red> has asked for my help tracing the origin of an " +
+                    "ancient <red>eye amulet</red>."
+            )
+            for (step in JournalSteps) {
+                objective(step.text) {
+                    visibleWhen { stage(access.player) in step.from until step.until }
+                }
+            }
+        }
+
+    override fun completedLog(player: ProtectedAccess): String =
+        completionJournal(player) {
+            line(
+                "Wizard Persten asked me to trace the origin of an ancient eye amulet. With " +
+                    "help from the Mage of Zamorak and his initiate in the Abyss, we discovered " +
+                    "it came from the Temple of the Eye."
+            )
+            line(
+                "Traiborn's apprentices and I opened a portal to the temple. There we found an " +
+                    "abyssal rift, and Persten was pulled into the Scar."
+            )
+            line(
+                "The Great Guardian and the apprentices stayed to hold the rift closed. I " +
+                    "returned to Archmage Sedridor, who promised to send them aid and gave me " +
+                    "Persten's old pouch."
+            )
+        }
+
+    public fun stage(player: Player): Int = quest.getQuestStage(player)
+
+    internal fun setStage(access: ProtectedAccess, stage: Int) {
+        quest.setQuestStage(access, stage)
+    }
+
+    internal fun energyOrder(player: Player): MutableList<Int> {
+        var encoded = puzzleOrder.get(player)
+        val order = mutableListOf<Int>()
+        for (place in 5 downTo 0) {
+            val divisor = POWERS_OF_SIX[place]
+            order += (encoded / divisor) % 6
+            encoded %= divisor
+        }
+        return order
+    }
+
+    internal fun storeEnergyOrder(player: Player, order: List<Int>) {
+        var encoded = 0
+        for (value in order) {
+            encoded = encoded * 6 + value
+        }
+        puzzleOrder.set(player, encoded)
+    }
+
+    internal fun canStart(player: Player): Boolean {
+        if (player.statBase("stat.runecrafting") < 10) {
+            return false
+        }
+        val enterTheAbyss = Quest.get("quest_entertheabyss")
+        return enterTheAbyss == null || requirements.hasCompleted(player, "quest_entertheabyss")
+    }
+
+    internal suspend fun ProtectedAccess.startPerstenDialogue(npc: Npc) {
+        startDialogue(npc) { perstenDialogue(this@TempleOfTheEye) }
+    }
+
+    internal suspend fun ProtectedAccess.startMageDialogue(npc: Npc) {
+        startDialogue(npc) { mageOfZamorakDialogue(this@TempleOfTheEye) }
+    }
+
+    internal suspend fun ProtectedAccess.startTeaSellerDialogue(npc: Npc) {
+        startDialogue(npc) { teaSellerDialogue(this@TempleOfTheEye) }
+    }
+
+    internal suspend fun ProtectedAccess.startDarkMageDialogue(npc: Npc) {
+        startDialogue(npc) { darkMageDialogue(this@TempleOfTheEye) }
+    }
+
+    public suspend fun ProtectedAccess.startSedridorQuestDialogue(npc: Npc) {
+        startDialogue(npc) { sedridorQuestDialogue(this@TempleOfTheEye) }
+    }
+
+    public suspend fun ProtectedAccess.startTraibornQuestDialogue(npc: Npc) {
+        startDialogue(npc) { traibornQuestDialogue(this@TempleOfTheEye) }
+    }
+
+    public suspend fun ProtectedAccess.startTempleApprenticeDialogue(npc: Npc, who: String) {
+        startDialogue(npc) { templeApprenticeDialogue(this@TempleOfTheEye, who) }
+    }
+
+    public suspend fun ProtectedAccess.startGreatGuardianDialogue(npc: Npc) {
+        startDialogue(npc) { greatGuardianDialogue(this@TempleOfTheEye) }
+    }
+
+    public fun isInTempleQuest(player: Player): Boolean =
+        stage(player) in TempleQuestStages
+
+    public fun isInTowerQuest(player: Player): Boolean =
+        stage(player) in TowerQuestStages
+
+    public fun isTraibornQuest(player: Player): Boolean =
+        stage(player) in Stage.Traiborn..Stage.RiddleSolved
+
+    public fun isDarkMageQuest(player: Player): Boolean =
+        stage(player) in Stage.WaterGiven..Stage.ReportToSedridor
+
+    public suspend fun ProtectedAccess.startDarkMageQuestDialogue(npc: Npc) {
+        startDarkMageDialogue(npc)
+    }
+
+    public fun spawnTempleNpc(type: String, coords: CoordGrid) {
+        val existing = npcRepo.findAll(coords).any { it.visType.internalName == type }
+        if (existing) {
+            return
+        }
+        npcRepo.add(Npc(type, coords), TempleNpcLifespan)
+    }
+
+    private suspend fun ProtectedAccess.talkToPersten(npc: Npc) {
+        startPerstenDialogue(npc)
+    }
+
+    private suspend fun ProtectedAccess.talkToMageOfZamorak(npc: Npc) {
+        startMageDialogue(npc)
+    }
+
+    private suspend fun ProtectedAccess.talkToTeaSeller(npc: Npc) {
+        startTeaSellerDialogue(npc)
+    }
+
+    private suspend fun ProtectedAccess.talkToDarkMage(npc: Npc) {
+        startDarkMageDialogue(npc)
+    }
+
+    private suspend fun ProtectedAccess.useItemOnMageOfZamorak(npc: Npc, item: String) {
+        startDialogue(npc) { useItemOnMageOfZamorak(this@TempleOfTheEye, item) }
+    }
+
+    private suspend fun ProtectedAccess.useItemOnDarkMage(npc: Npc, item: String) {
+        startDialogue(npc) { useItemOnDarkMage(this@TempleOfTheEye, item) }
+    }
+
+    internal class JournalStep(val from: Int, val until: Int, val text: String)
+
+    internal object Stage {
+        const val NotStarted = 0
+        const val Started = 5
+        const val Amulet = 10
+        const val MageTask = 15
+        const val TeaGiven = 20
+        const val WaterGiven = 25
+        const val Abyss = 30
+        const val Puzzle = 35
+        const val PuzzleSolved = 40
+        const val Incantation = 45
+        const val PerstenCopy = 50
+        const val AmuletReturned = 55
+        const val WizardTower = 60
+        const val SedridorIncantation = 65
+        const val Traiborn = 70
+        const val Apprentices = 75
+        const val RiddlesSeen = 80
+        const val RiddleSolved = 85
+        const val ReadyForIncantation = 90
+        const val TempleCutscene = 95
+        const val Temple = 100
+        const val TempleApprentices = 105
+        const val RiftCutscene = 110
+        const val Tutorial = 115
+        const val TutorialComplete = 120
+        const val ReportToSedridor = 125
+        const val Complete = 130
+    }
+
+    internal companion object {
+        const val EyeAmulet = "obj.tote_amulet"
+        const val StrongCupOfTea = "obj.tote_cup_of_tea_strong"
+        const val AbyssalIncantation = "obj.tote_incantation"
+        const val BucketOfWater = "obj.bucket_water"
+        const val Chisel = "obj.chisel"
+        const val Pickaxe = "obj.bronze_pickaxe"
+
+        const val PerstenAlKharid = "npc.tote_persten_alkharid_child"
+        const val MageOfZamorak = "npc.rcu_zammy_mage1_edge"
+        const val MageOfZamorakChild = "npc.rcu_zammy_mage1_edgeb"
+        const val TeaSeller = "npc.tea_seller"
+        const val DarkMage = "npc.rcu_zammy_mage2"
+
+        val AbyssEntry = CoordGrid(3039, 4836, 0)
+        val WizardTowerEntrance = CoordGrid(3112, 3168, 0)
+        val TempleArrival = CoordGrid(2400, 5637, 0)
+
+        const val TempleNpcLifespan = 10_000
+        val TowerQuestStages = Stage.WizardTower..Stage.Complete
+        val TempleQuestStages = Stage.TempleCutscene..Stage.Complete
+
+        val POWERS_OF_SIX = intArrayOf(1, 6, 36, 216, 1296, 7776)
+
+        val AbyssalEnergies =
+            linkedMapOf(
+                "earth" to "loc.tote_abyssal_energy_earth",
+                "cosmic" to "loc.tote_abyssal_energy_cosmic",
+                "death" to "loc.tote_abyssal_energy_death",
+                "nature" to "loc.tote_abyssal_energy_nature",
+                "law" to "loc.tote_abyssal_energy_law",
+                "fire" to "loc.tote_abyssal_energy_fire",
+            )
+
+        val JournalSteps =
+            listOf(
+                JournalStep(
+                    Stage.Started,
+                    Stage.Amulet,
+                    "I agreed to help <red>Wizard Persten</red>. She is explaining what she " +
+                        "found on the <red>eye amulet</red>.",
+                ),
+                JournalStep(
+                    Stage.Amulet,
+                    Stage.MageTask,
+                    "I should take the <red>eye amulet</red> to the <red>Mage of Zamorak</red> " +
+                        "in south-east <red>Varrock</red>.",
+                ),
+                JournalStep(
+                    Stage.MageTask,
+                    Stage.TeaGiven,
+                    "The <red>Mage of Zamorak</red> wants a <red>bucket of water</red> and a " +
+                        "<red>strong cup of tea</red> before he will help.",
+                ),
+                JournalStep(
+                    Stage.TeaGiven,
+                    Stage.WaterGiven,
+                    "I gave the <red>Mage of Zamorak</red> his tea. He still wants the " +
+                        "<red>bucket of water</red>.",
+                ),
+                JournalStep(
+                    Stage.WaterGiven,
+                    Stage.Abyss,
+                    "The <red>Mage of Zamorak</red> has offered me a one-time teleport to the " +
+                        "<red>Abyss</red>. I should take the amulet and bucket of water with me.",
+                ),
+                JournalStep(
+                    Stage.Abyss,
+                    Stage.Puzzle,
+                    "I should use the <red>eye amulet</red> on the <red>Dark Mage</red> in the " +
+                        "centre of the <red>Abyss</red>.",
+                ),
+                JournalStep(
+                    Stage.Puzzle,
+                    Stage.PuzzleSolved,
+                    "The <red>Dark Mage</red> needs me to work out the order of the " +
+                        "<red>abyssal energies</red> around the rift.",
+                ),
+                JournalStep(
+                    Stage.PuzzleSolved,
+                    Stage.Incantation,
+                    "I worked out the order of the energies. I should speak to the " +
+                        "<red>Dark Mage</red>.",
+                ),
+                JournalStep(
+                    Stage.Incantation,
+                    Stage.PerstenCopy,
+                    "The <red>Dark Mage</red> gave me an <red>abyssal incantation</red>. I should " +
+                        "take it back to <red>Wizard Persten</red>.",
+                ),
+                JournalStep(
+                    Stage.PerstenCopy,
+                    Stage.AmuletReturned,
+                    "<red>Wizard Persten</red> copied the incantation. I should give her back " +
+                        "the <red>eye amulet</red>.",
+                ),
+                JournalStep(
+                    Stage.AmuletReturned,
+                    Stage.WizardTower,
+                    "<red>Wizard Persten</red> sent me to the <red>Wizards' Tower</red> to show " +
+                        "the incantation to <red>Archmage Sedridor</red>.",
+                ),
+                JournalStep(
+                    Stage.WizardTower,
+                    Stage.SedridorIncantation,
+                    "I should show the <red>abyssal incantation</red> to " +
+                        "<red>Archmage Sedridor</red> in the <red>Wizards' Tower</red> basement.",
+                ),
+                JournalStep(
+                    Stage.SedridorIncantation,
+                    Stage.Traiborn,
+                    "<red>Archmage Sedridor</red> is inspecting the incantation. I should speak " +
+                        "to <red>Wizard Traiborn</red> about his apprentices.",
+                ),
+                JournalStep(
+                    Stage.Traiborn,
+                    Stage.Apprentices,
+                    "<red>Wizard Traiborn</red> wants his three apprentices to help with the " +
+                        "incantation, but first I must help them solve his puzzle.",
+                ),
+                JournalStep(
+                    Stage.Apprentices,
+                    Stage.RiddleSolved,
+                    "I should speak to <red>Cordelia</red>, <red>Felix</red> and " +
+                        "<red>Tamara</red> to see their riddles.",
+                ),
+                JournalStep(
+                    Stage.RiddlesSeen,
+                    Stage.RiddleSolved,
+                    "I have seen all three riddles. I should tell <red>Wizard Traiborn</red> " +
+                        "the answer is <red>11</red>.",
+                ),
+                JournalStep(
+                    Stage.RiddleSolved,
+                    Stage.ReadyForIncantation,
+                    "The apprentices are free to help. I should tell <red>Archmage " +
+                        "Sedridor</red>.",
+                ),
+                JournalStep(
+                    Stage.ReadyForIncantation,
+                    Stage.Temple,
+                    "We are ready to perform the incantation in the <red>Wizards' Tower</red> " +
+                        "basement.",
+                ),
+                JournalStep(
+                    Stage.Temple,
+                    Stage.TempleApprentices,
+                    "We arrived at an ancient temple beneath the sea. I should explore and speak " +
+                        "to the apprentices.",
+                ),
+                JournalStep(
+                    Stage.TempleApprentices,
+                    Stage.RiftCutscene,
+                    "I should speak to <red>Wizard Persten</red> about what the apprentices " +
+                        "found.",
+                ),
+                JournalStep(
+                    Stage.RiftCutscene,
+                    Stage.Tutorial,
+                    "An <red>abyssal rift</red> has opened and Persten was pulled inside. I must " +
+                        "help the Great Guardian and the apprentices.",
+                ),
+                JournalStep(
+                    Stage.Tutorial,
+                    Stage.ReportToSedridor,
+                    "I helped the Great Guardian close the rift. I should return to the " +
+                        "<red>Wizards' Tower</red> and tell <red>Archmage Sedridor</red>.",
+                ),
+                JournalStep(
+                    Stage.ReportToSedridor,
+                    Stage.Complete,
+                    "I should speak to <red>Archmage Sedridor</red> in the <red>Wizards' " +
+                        "Tower</red>.",
+                ),
+            )
+    }
+}

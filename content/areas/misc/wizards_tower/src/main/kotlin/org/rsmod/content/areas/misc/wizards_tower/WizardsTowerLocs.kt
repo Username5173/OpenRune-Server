@@ -5,6 +5,7 @@ import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.script.onOpLoc1
 import org.rsmod.api.script.onOpLoc2
 import org.rsmod.api.script.onOpLoc3
+import org.rsmod.content.quest.manager.QuestRequirements
 import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
@@ -18,7 +19,18 @@ class WizardsTowerLocs : PluginScript() {
         onOpLoc1("loc.fai_wiztower_spiralstairstop") { climb(FIRST_FLOOR) }
         onOpLoc1("loc.fai_wiztower_bookcase") { searchBookcase() }
         onOpLoc1("loc.fai_wiztower_bookcase_wall") { searchBookcase() }
-        onOpLoc1("loc.tote_portal_to_gotr_parent") { stepThroughPortal(GUARDIANS_OF_THE_RIFT) }
+        onOpLoc1("loc.tote_portal_to_gotr_parent") {
+            if (!QuestRequirements.hasCompleted(player, "quest_templeoftheeye")) {
+                startDialogue {
+                    mesbox(
+                        "You need to complete the Temple of the Eye quest before you can enter " +
+                            "the Guardians of the Rift.",
+                    )
+                }
+                return@onOpLoc1
+            }
+            stepThroughPortal(GUARDIANS_OF_THE_RIFT)
+        }
         onOpLoc1("loc.gotr_entry") { stepThroughPortal(TOWER_BASEMENT) }
     }
 

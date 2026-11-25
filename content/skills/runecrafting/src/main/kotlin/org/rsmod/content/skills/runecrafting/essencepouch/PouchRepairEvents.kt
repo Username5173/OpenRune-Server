@@ -1,17 +1,24 @@
 package org.rsmod.content.skills.runecrafting.essencepouch
 
+import jakarta.inject.Inject
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.api.script.onOpNpc3
+import org.rsmod.content.quest.area.alkharid.templeoftheeye.TempleOfTheEye
 import org.rsmod.content.skills.runecrafting.essencepouch.CordeliaDialogue.talkToCordelia
 import org.rsmod.content.skills.runecrafting.essencepouch.DarkMageDialogue.repairPouchesDirectly
 import org.rsmod.content.skills.runecrafting.essencepouch.DarkMageDialogue.talkToDarkMage
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
-class PouchRepairEvents : PluginScript() {
+class PouchRepairEvents @Inject constructor(private val templeOfTheEye: TempleOfTheEye) :
+    PluginScript() {
     override fun ScriptContext.startup() {
         onOpNpc1("npc.rcu_zammy_mage2") {
-            talkToDarkMage(it.npc)
+            if (templeOfTheEye.isDarkMageQuest(player)) {
+                with(templeOfTheEye) { startDarkMageQuestDialogue(it.npc) }
+            } else {
+                talkToDarkMage(it.npc)
+            }
         }
 
         onOpNpc3("npc.rcu_zammy_mage2") {

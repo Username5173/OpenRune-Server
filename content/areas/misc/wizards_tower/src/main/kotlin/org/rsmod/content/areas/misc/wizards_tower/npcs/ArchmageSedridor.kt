@@ -5,6 +5,7 @@ import org.rsmod.api.player.dialogue.Dialogue
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.api.script.onOpNpc3
+import org.rsmod.content.quest.area.alkharid.templeoftheeye.TempleOfTheEye
 import org.rsmod.content.quest.area.lumbridge.RuneMysteriesQuest
 import org.rsmod.content.quest.area.lumbridge.rmBackstory
 import org.rsmod.content.quest.area.lumbridge.rmKnowName
@@ -19,7 +20,12 @@ import org.rsmod.game.entity.Player
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
-class ArchmageSedridor @Inject constructor(private val runeMysteries: RuneMysteriesQuest) : PluginScript() {
+class ArchmageSedridor
+@Inject
+constructor(
+    private val runeMysteries: RuneMysteriesQuest,
+    private val templeOfTheEye: TempleOfTheEye,
+) : PluginScript() {
 
     private val quest
         get() = runeMysteries.quest
@@ -33,6 +39,10 @@ class ArchmageSedridor @Inject constructor(private val runeMysteries: RuneMyster
     }
 
     private suspend fun ProtectedAccess.startSedridorDialogue(npc: Npc) {
+        if (templeOfTheEye.isInTowerQuest(player)) {
+            with(templeOfTheEye) { startSedridorQuestDialogue(npc) }
+            return
+        }
         startDialogue(npc) {
             sedridorDialogue(npc)
         }
