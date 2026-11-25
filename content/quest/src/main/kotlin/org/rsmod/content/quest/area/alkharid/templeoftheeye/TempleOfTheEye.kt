@@ -4,6 +4,7 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.stat.statBase
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.repo.npc.NpcRepository
 import org.rsmod.api.script.onOpHeld1
@@ -88,7 +89,12 @@ constructor(
         onOpHeld1(StrongCupOfTea) { startDialogue { drinkStrongCupOfTea() } }
         onOpHeld5(StrongCupOfTea) { startDialogue { destroyStrongCupOfTea() } }
 
-        onPlayerLogin { respawnTempleActors(player) }
+        onPlayerLogin {
+            if (stage(player) >= Stage.Amulet && player.vars["varp.abyssal_miniquest"] == 0) {
+                VarPlayerIntMapSetter.set(player, "varp.abyssal_miniquest", 1)
+            }
+            respawnTempleActors(player)
+        }
     }
 
     private fun respawnTempleActors(player: Player) {

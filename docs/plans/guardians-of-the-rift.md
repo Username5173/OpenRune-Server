@@ -1,7 +1,7 @@
 # Guardians of the Rift + Temple of the Eye — implementation plan
 
 Status: M0-M4 implemented and live-tested; M5 partially implemented; M6 not started; the Temple
-of the Eye quest track is in progress. Last updated 2026-11-25 (Temple of the Eye quest added).
+of the Eye quest track is in progress. Last updated 2026-11-25 (Temple of the Eye quest live-verified).
 
 Branch: `feature/guardians-of-the-rift`, based on `origin/main` (`fb1d598d`).
 
@@ -43,23 +43,26 @@ Decisions recorded 2026-11-23:
   extinguish, inspect, its rune/talisman/energy/pouch effects and its light source. Still open: the
   win/lose summary scoreboard, plus the lantern evidence gaps recorded below. Pearl sacrifice and
   item destroy text are implemented (see the open items).
-- **Quest track** in progress (2026-11-25): the Temple of the Eye quest is registered as
-  `quest_templeoftheeye` (`varp.tote_primary`, `varbit.tote`, stages 0..130) with its journal,
-  rewards and the full overworld/wizard-tower dialogue flow. Implemented: Wizard Persten start and
-  amulet hand-over; Mage of Zamorak tea/bucket task and one-time Abyss teleport
-  `(3039, 4836, 0)`; Dark Mage wash, six-energy order puzzle (`tote_abyssal_energy_*` varbits) and
-  incantation; Persten incantation copy, amulet return and one-time Wizards' Tower teleport
-  `(3112, 3168, 0)`; Sedridor incantation hand-in; Traiborn's three apprentice riddles and the
-  answer `11`; the incantation cutscene and temple arrival `(2400, 5637, 0)`; temple apprentice
-  discoveries, Persten's vision and the abyssal rift; the Great Guardian summary and the final
-  Sedridor report with the medium pouch reward. The quest is completable end-to-end.
+- **Quest track** live-verified end-to-end (2026-11-25): the Temple of the Eye quest is registered
+  as `quest_templeoftheeye` (`varp.tote_primary`, `varbit.tote`, stages 0..130) with its journal,
+  rewards and the full overworld/wizard-tower dialogue flow. The live pass reached every stage:
+  Wizard Persten start and amulet hand-over; Mage of Zamorak tea/bucket task and one-time Abyss
+  teleport `(3039, 4836, 0)`; Dark Mage wash, six-energy order puzzle (`tote_abyssal_energy_*`
+  varbits) and incantation; Persten incantation copy, amulet return and one-time Wizards' Tower
+  teleport `(3112, 3168, 0)`; Sedridor incantation hand-in; Traiborn's three apprentice riddles
+  and the answer `11`; the incantation cutscene and temple arrival `(2400, 5637, 0)`; temple
+  apprentice discoveries, Persten's vision and the abyssal rift; the Great Guardian summary and
+  the final Sedridor report. Completion was confirmed at `tote=130`, `varp.qp=1`, medium pouch in
+  the inventory and the expected Runecraft reward (5,000 base, scaled by the server rate). The
+  post-quest Sedridor dialogue and the GotR portal entry were also verified.
+  Two live bugs were fixed: the Mage of Zamorak was invisible while `varp.abyssal_miniquest` was 0,
+  so the quest now sets it when the amulet is received (and on login for stage >= 10); and the
+  vision message box overflowed the client's page buffer, so it is split into six short boxes.
   Known gaps for the next pass: the full Guardians of the Rift tutorial is currently summarised by
   the Great Guardian instead of the per-cell/guardian/altar steps; the camera/cutscene
-  choreography is simplified; the tutorial's extra ~4,210 Runecraft XP is not granted (only the
-  5,000 quest reward); the abyssal energy **loc** visuals are not swapped (the player varbits and
-  chat messages are correct); and the medium-pouch "already acquired" check covers the inventory,
-  not the bank. Evidence: the wiki transcript plus `temple_of_the_eye.txt` in the quest captures
-  directory.
+  choreography is simplified; the tutorial's extra ~4,210 Runecraft XP is not granted; and the
+  medium-pouch "already acquired" check covers the inventory, not the bank. Evidence: the wiki
+  transcript plus `temple_of_the_eye.txt` in the quest captures directory.
 
 
 ## Sources

@@ -871,18 +871,28 @@ private suspend fun Dialogue.templeVision(quest: TempleOfTheEye) {
     mesbox("You begin to experience a vision, and walk towards a Mysterious Stone.")
     mesbox(
         "First Mysterious Voice: Saradomin be with you.\n" +
-            "Second Mysterious Voice: And with you, Zachariah. So, it's really true?\n" +
-            "Zachariah: Indeed it is, Aliya, and he has given us the task of protecting it.\n" +
-            "Aliya: What would he have me do?\n" +
-            "Zachariah: You must build a sanctuary for the Eye. The forces of chaos already seek " +
-            "to reobtain it, as do countless others.\n" +
-            "Aliya: I will keep it safe, no matter the cost. And you?\n" +
+            "Second Mysterious Voice: And with you, Zachariah. So, it's really true?",
+    )
+    mesbox(
+        "Zachariah: Indeed it is, Aliya, and he has given us the task of protecting it.\n" +
+            "Aliya: What would he have me do?",
+    )
+    mesbox(
+        "Zachariah: You must build a sanctuary for the Eye. The forces of chaos already seek " +
+            "to reobtain it, as do countless others.",
+    )
+    mesbox(
+        "Aliya: I will keep it safe, no matter the cost. And you?\n" +
             "Zachariah: Zamorak has tasked his collector with finding the Eye. I will hunt him " +
-            "down before he does, along with any others who would try to claim it.\n" +
-            "Aliya: Then I wish you luck, brother.\n" +
+            "down before he does.",
+    )
+    mesbox(
+        "Aliya: Then I wish you luck, brother.\n" +
             "Zachariah: There is one last thing, Aliya. You must keep the Eye secret from all " +
-            "others, even our own. The fewer people that know the truth, the better.\n" +
-            "Aliya: On my honour as a justiciar, it will be done.\n" +
+            "others, even our own.",
+    )
+    mesbox(
+        "Aliya: On my honour as a justiciar, it will be done.\n" +
             "Zachariah: Good. Saradomin be with you, sister.",
     )
     chatPlayer(shocked, "What the...")
