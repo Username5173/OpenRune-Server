@@ -15,7 +15,9 @@ internal fun buildCompletionJournal(
 ): String {
     val journalBuilder = QuestJournalBuilder(access, quest, isCompletion = true).apply(builder)
     journalBuilder.addRawLine("")
-    journalBuilder.addRawLine("<col=ff0000>QUEST COMPLETE!")
+    journalBuilder.addRawLine(
+        if (quest.isMiniquest) "<col=ff0000>MINIQUEST COMPLETE!" else "<col=ff0000>QUEST COMPLETE!"
+    )
     return journalBuilder.build()
 }
 

@@ -54,6 +54,7 @@ data class Quest(
     val startCoord: CoordGrid?,
     val maxSteps: Int,
     val questPoints: Int,
+    val isMiniquest: Boolean,
     val questVarp: String,
     val rewards: QuestReward,
     val itemDisplay: ItemRewardDisplay,
@@ -68,6 +69,7 @@ data class Quest(
         set(value) { VarPlayerIntMapSetter.set(this, questVarbit ?: questVarp, value) }
     private var Player.questPoints by intVarp("varp.qp")
     private var Player.questsCompleted by intVarBit("varbit.quests_completed_count")
+    private var Player.miniquestsCompleted by intVarBit("varbit.miniquests_completed_count")
 
     private val attributeRegistry = mutableMapOf<String, QuestAttribute<*>>()
     private val itemRewards = rewards.items.map { (item, amount) -> InvObj(item, amount) }
@@ -104,6 +106,7 @@ data class Quest(
                 startCoord = questRow.startcoord,
                 maxSteps = questRow.endstate,
                 questPoints = questRow.questpointsOverride,
+                isMiniquest = questRow.type == 1,
                 questVarp = varp,
                 questVarbit = varbit,
                 itemDisplay = itemDisplay,
@@ -190,7 +193,8 @@ data class Quest(
         }
 
         if (oldStage == 0 && newStage > 0) {
-            access.mes("You've started a new quest: @q_mes@$displayName</col>")
+            val startKind = if (isMiniquest) "miniquest" else "quest"
+            access.mes("You've started a new $startKind: @q_mes@$displayName</col>")
         }
 
         if (!wasCompleted && newStage >= maxSteps) {
@@ -246,9 +250,16 @@ data class Quest(
 
     private fun completedQuest(access: ProtectedAccess) {
 
-        access.player.questPoints += questPoints
-        access.player.questsCompleted++
-        access.mes("Congratulations, you've completed a quest: @q_mes@$displayName</col>")
+        if (isMiniquest) {
+            access.player.miniquestsCompleted++
+        } else {
+            access.player.questPoints += questPoints
+            access.player.questsCompleted++
+        }
+        val completionKind = if (isMiniquest) "miniquest" else "quest"
+        access.mes(
+            "Congratulations, you've completed a $completionKind: @q_mes@$displayName</col>"
+        )
 
         access.player.midiJingle(completeJingle)
 
@@ -258,8 +269,13 @@ data class Quest(
             ifCloseSub("interface.questscroll")
         }
         access.ifSetText("component.questscroll:quest_title", "You have completed ${displayName}!")
-        val questPointLabel = if (questPoints == 1) "Quest Point" else "Quest Points"
-        access.ifSetText("component.questscroll:quest_reward1", "$questPoints $questPointLabel")
+        val questPointLabel =
+            when {
+                isMiniquest -> "Miniquest complete!"
+                questPoints == 1 -> "1 Quest Point"
+                else -> "$questPoints Quest Points"
+            }
+        access.ifSetText("component.questscroll:quest_reward1", questPointLabel)
 
         access.ifSetObj("component.questscroll:quest_model", obj = itemDisplay.item, zoom = itemDisplay.zoom)
         if (itemDisplay.x != null && itemDisplay.y != null) {

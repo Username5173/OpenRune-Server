@@ -17347,3 +17347,43 @@ id = "npc.pmoon_boss_winter_storm"
 inherit = "npc.pmoon_boss_winter_storm"
 moveRestrict = "NoClip"
 defaultMode = "None"
+
+[[npc]]
+id = "npc.rcu_zammy_mage2"
+inherit = "npc.rcu_zammy_mage2"
+moveRestrict = "NoMove"
+wanderRange = 0
+
+[[npc]]
+id = "npc.abyssal_leech"
+inherit = "npc.abyssal_leech"
+huntMode = 6
+huntRange = 4
+[npc.params]
+"param.attack_anim"="seq.abyssal_leech_attack"
+"param.defend_anim"="seq.abyssal_leech_defend"
+"param.death_anim"="seq.abyssal_leech_death"
+"param.npc_attack_type"="category.attacktype_slash"
+
+[[npc]]
+id = "npc.abyssal_pyramid"
+inherit = "npc.abyssal_pyramid"
+huntMode = 6
+huntRange = 8
+[npc.params]
+"param.attack_anim"="seq.abyssal_pyramid_attack"
+"param.defend_anim"="seq.abyssal_pyramid_defend"
+"param.death_anim"="seq.abyssal_pyramid_death"
+"param.npc_attack_type"="category.attacktype_stab"
+
+[[npc]]
+id = "npc.abyssal_walker"
+inherit = "npc.abyssal_walker"
+huntMode = 6
+huntRange = 4
+[npc.params]
+"param.attack_anim"="seq.abyssal_walker_attack"
+"param.defend_anim"="seq.abyssal_walker_defend"
+"param.death_anim"="seq.abyssal_walker_death"
+"param.npc_attack_type"="category.attacktype_crush"
+"param.attack_sound"=233

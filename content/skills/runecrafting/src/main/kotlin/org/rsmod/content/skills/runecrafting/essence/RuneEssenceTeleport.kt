@@ -7,6 +7,7 @@ import org.rsmod.api.player.dialogue.Dialogue
 import org.rsmod.api.player.output.soundSynth
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.script.onOpLoc1
+import org.rsmod.content.quest.area.wilderness.entertheabyss.EnterTheAbyssReadings
 import org.rsmod.content.skills.runecrafting.essenceMineTeleporter
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
@@ -81,6 +82,7 @@ suspend fun Dialogue.teleportToRuneEssenceMine() {
     player.soundSynth("synth.curse_hit", delay = 15)
     delay(1)
     player.essenceMineTeleporter = npc.type.id
+    EnterTheAbyssReadings.record(access, npc)
     access.telejump(dest)
 }
 

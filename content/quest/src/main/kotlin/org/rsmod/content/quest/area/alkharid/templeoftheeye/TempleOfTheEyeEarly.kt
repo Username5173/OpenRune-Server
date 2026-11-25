@@ -381,7 +381,6 @@ private suspend fun Dialogue.perstenGiveAmulet(quest: TempleOfTheEye, short: Boo
             return
         }
         VarPlayerIntMapSetter.set(player, "varbit.tote_received_amulet_before", 1)
-        VarPlayerIntMapSetter.set(player, "varp.abyssal_miniquest", 1)
         objbox(TempleOfTheEye.EyeAmulet, "Persten hands you the amulet.")
         quest.setStage(access, TempleOfTheEye.Stage.Amulet)
         return
@@ -399,7 +398,6 @@ private suspend fun Dialogue.perstenGiveAmulet(quest: TempleOfTheEye, short: Boo
         return
     }
     VarPlayerIntMapSetter.set(player, "varbit.tote_received_amulet_before", 1)
-    VarPlayerIntMapSetter.set(player, "varp.abyssal_miniquest", 1)
     objbox(TempleOfTheEye.EyeAmulet, "Persten hands you an amulet.")
     quest.setStage(access, TempleOfTheEye.Stage.Amulet)
 }

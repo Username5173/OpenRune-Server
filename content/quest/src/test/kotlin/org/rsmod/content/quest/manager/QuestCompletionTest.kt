@@ -167,6 +167,7 @@ class QuestCompletionTest {
             startCoord = row.startcoord,
             maxSteps = row.endstate,
             questPoints = row.questpointsOverride,
+            isMiniquest = false,
             questVarp = "varp.mistmyst_main",
             questVarbit = if (native) "varbit.mistmyst_progress" else null,
             rewards = QuestReward(xp = mapOf("stat.crafting" to 600.0), items = items),

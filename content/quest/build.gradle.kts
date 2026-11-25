@@ -22,4 +22,5 @@ dependencies {
     implementation(projects.api.registry)
     implementation(projects.api.shops)
     implementation(libs.rsprot.api)
+    implementation(projects.content.areas.wilderness)
 }

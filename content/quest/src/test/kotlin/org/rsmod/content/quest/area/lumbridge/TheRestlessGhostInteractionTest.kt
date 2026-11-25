@@ -247,7 +247,7 @@ class TheRestlessGhostInteractionTest {
         val quest = Quest(
             id = 120, key = "quest_restlessghost", rowID = 0, displayName = "The Restless Ghost",
             mapElement = null, startCoord = null, maxSteps = TheRestlessGhostStage.Complete,
-            questPoints = 1, questVarp = "varp.prieststart", questVarbit = "varbit.restless_ghost_progress",
+            questPoints = 1, isMiniquest = false, questVarp = "varp.prieststart", questVarbit = "varbit.restless_ghost_progress",
             rewards = rewards { xp("stat.prayer", 1125.0); extra("A Ghostspeak Amulet") },
             itemDisplay = ItemRewardDisplay("obj.ghostskull"),
         )

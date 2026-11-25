@@ -4,7 +4,6 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.stat.statBase
-import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.repo.npc.NpcRepository
 import org.rsmod.api.script.onOpHeld1
@@ -13,8 +12,8 @@ import org.rsmod.api.script.onOpLoc1
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.api.script.onOpNpcU
 import org.rsmod.api.script.onPlayerLogin
+import org.rsmod.content.quest.area.wilderness.entertheabyss.EnterTheAbyss
 import org.rsmod.content.quest.manager.ItemRewardDisplay
-import org.rsmod.content.quest.manager.Quest
 import org.rsmod.content.quest.manager.QuestRequirementResolver
 import org.rsmod.content.quest.manager.QuestScript
 import org.rsmod.content.quest.manager.rewards
@@ -29,6 +28,7 @@ class TempleOfTheEye
 constructor(
     private val requirements: QuestRequirementResolver,
     private val npcRepo: NpcRepository,
+    private val enterTheAbyss: EnterTheAbyss,
 ) :
     QuestScript(
         "quest_templeoftheeye",
@@ -90,9 +90,6 @@ constructor(
         onOpHeld5(StrongCupOfTea) { startDialogue { destroyStrongCupOfTea() } }
 
         onPlayerLogin {
-            if (stage(player) >= Stage.Amulet && player.vars["varp.abyssal_miniquest"] == 0) {
-                VarPlayerIntMapSetter.set(player, "varp.abyssal_miniquest", 1)
-            }
             respawnTempleActors(player)
         }
     }
@@ -176,8 +173,7 @@ constructor(
         if (player.statBase("stat.runecrafting") < 10) {
             return false
         }
-        val enterTheAbyss = Quest.get("quest_entertheabyss")
-        return enterTheAbyss == null || requirements.hasCompleted(player, "quest_entertheabyss")
+        return requirements.hasCompleted(player, "miniquest_entertheabyss")
     }
 
     internal suspend fun ProtectedAccess.startPerstenDialogue(npc: Npc) {
@@ -241,8 +237,15 @@ constructor(
     }
 
     private suspend fun ProtectedAccess.talkToMageOfZamorak(npc: Npc) {
-        startMageDialogue(npc)
+        if (usesTempleMageDialogue(player)) {
+            startMageDialogue(npc)
+        } else {
+            enterTheAbyss.startVarrockMageDialogue(this, npc)
+        }
     }
+
+    private fun ProtectedAccess.usesTempleMageDialogue(player: Player): Boolean =
+        stage(player) in Stage.Amulet until Stage.Complete
 
     private suspend fun ProtectedAccess.talkToTeaSeller(npc: Npc) {
         startTeaSellerDialogue(npc)
@@ -253,7 +256,11 @@ constructor(
     }
 
     private suspend fun ProtectedAccess.useItemOnMageOfZamorak(npc: Npc, item: String) {
-        startDialogue(npc) { useItemOnMageOfZamorak(this@TempleOfTheEye, item) }
+        if (usesTempleMageDialogue(player)) {
+            startDialogue(npc) { useItemOnMageOfZamorak(this@TempleOfTheEye, item) }
+        } else {
+            enterTheAbyss.useItemOnMage(this, npc, item)
+        }
     }
 
     private suspend fun ProtectedAccess.useItemOnDarkMage(npc: Npc, item: String) {
