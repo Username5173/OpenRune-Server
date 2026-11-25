@@ -60,9 +60,16 @@ class RspCycle(
     private fun Player.queueRebuildLogin() {
         // The login scene is built around these coords. Record that base so a login script that
         // teleports the player gets a normal rebuild instead of keeping a stale NPC/loc origin.
-        knownBuildArea = BuildAreaUtils.calculateBuildArea(ZoneKey.from(coords))
+        val loginBuildArea = BuildAreaUtils.calculateBuildArea(ZoneKey.from(coords))
+        knownBuildArea = loginBuildArea
         val rebuild = RebuildLoginV2(x shr 3, z shr 3, worldArea, playerInfo)
         session.queue(rebuild)
+
+        // The first post-login update no longer reaches the rebuild branch, so seed the info
+        // origin here. Without it NPC info is built against an unset area and stays invisible
+        // until the player crosses a build-area boundary.
+        val loginZone = ZoneKey.from(loginBuildArea)
+        infos.updateRootBuildArea(BuildArea(loginZone.x, loginZone.z))
     }
 
     override fun update(player: Player) {
