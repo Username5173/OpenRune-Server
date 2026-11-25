@@ -138,8 +138,19 @@ class AltarEvents @Inject constructor(
             return
         }
 
+        val kourendCraftedVarbit =
+            when (altar.altarObject.internalName) {
+                "loc.archeus_altar_blood" -> "varbit.rc_kourend_blood_crafted"
+                "loc.archeus_altar_soul" -> "varbit.rc_kourend_soul_crafted"
+                else -> null
+            }
         onOpLoc1(altar.altarObject.internalName) {
+            val rune = altar.rune.output.internalName
+            val before = inv.count(rune)
             craftRune(altar.rune, xpMods)
+            if (kourendCraftedVarbit != null && inv.count(rune) > before) {
+                VarPlayerIntMapSetter.set(player, kourendCraftedVarbit, 1)
+            }
         }
     }
 

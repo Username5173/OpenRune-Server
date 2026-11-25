@@ -34,12 +34,6 @@ constructor(private val game: GotrGame, private val hud: GotrHud) : PluginScript
             onOpLoc1(portal) { enter(rune) }
             onOpLoc2(portal) { toggleTalisman(rune) }
         }
-        onOpLoc1(BLOOD_EXIT_PORTAL) {
-            if (game.isOnAltarVisit(player)) {
-                game.returnFromAltar(player)
-                spam("You step through the portal and find yourself back in the temple.")
-            }
-        }
         onOpLoc1(AGILITY_SHORTCUT_TOP) { climb(AGILITY_EAST_LANDING) }
         onOpLoc1(AGILITY_SHORTCUT_BOTTOM) { climb(AGILITY_WEST_LANDING) }
         onOpLoc1(HUGE_PORTAL_TOP) { enterHugeRemains() }
@@ -220,7 +214,6 @@ constructor(private val game: GotrGame, private val hud: GotrHud) : PluginScript
     }
 
     private companion object {
-        const val BLOOD_EXIT_PORTAL = "loc.bloodtemple_exit_portal"
         const val AGILITY_SHORTCUT_TOP = "loc.gotr_agility_shortcut_top"
         const val AGILITY_SHORTCUT_BOTTOM = "loc.gotr_agility_shortcut_bottom"
         const val HUGE_PORTAL_TOP = "loc.gotr_agility_portal_top"
