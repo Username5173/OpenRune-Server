@@ -2838,6 +2838,37 @@ public class ProtectedAccess(
         }
     }
 
+    /**
+     * Same as [chatNpcSpecific], but uses an explicit head animation.
+     *
+     * Dialogue lines captured from the live game sometimes use a head animation that no
+     * [MesAnimType] maps to for the line's page count, so scripts need to name the animation
+     * directly.
+     */
+    public suspend fun chatNpcSpecificAnim(
+        title: String,
+        type: String,
+        chatanim: Int,
+        text: String,
+    ) {
+        val alignment = context.alignment
+        val pages = alignment.generateChatPageList(text)
+        for (page in pages) {
+            val (pgText, lineCount) = page
+            val lineHeight = alignment.chatLineHeight(lineCount)
+            val anim = ServerCacheManager.getAnim(chatanim) ?: return
+            chatNpcSpecificPage(
+                title = title,
+                type = type,
+                text = pgText,
+                chatanim = anim,
+                lineHeight = lineHeight,
+                pauseText = constants.cm_pausebutton,
+                eventBus = context.eventBus,
+            )
+        }
+    }
+
     private suspend fun chatNpcSpecificPage(
         title: String,
         type: String,

@@ -11,6 +11,7 @@ import org.rsmod.api.player.stat.statBase
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.repo.npc.NpcRepository
+import org.rsmod.api.repo.obj.ObjRepository
 import org.rsmod.api.repo.world.WorldRepository
 import org.rsmod.api.script.onOpHeld1
 import org.rsmod.api.script.onOpHeld5
@@ -42,6 +43,7 @@ constructor(
     private val requirements: QuestRequirementResolver,
     private val npcRepo: NpcRepository,
     private val locRepo: LocRepository,
+    private val objRepo: ObjRepository,
     private val worldRepo: WorldRepository,
     private val collision: CollisionFlagMap,
     private val interactions: NpcInteractions,
@@ -110,8 +112,15 @@ constructor(
             if (stage(player) >= Stage.TempleCutscene) {
                 openTowerPortal()
             }
+            if (stage(player) >= Stage.Temple) {
+                openTempleBounds()
+            }
             if (stage(player) >= Stage.RiftCutscene) {
                 openTempleRift()
+                openRiftEntry()
+            }
+            if (stage(player) >= Stage.Tutorial) {
+                openTutorialRift()
             }
             refreshTempleActors(player)
         }
@@ -137,7 +146,12 @@ constructor(
             spawnTempleNpc("npc.tote_tamara_temple", CoordGrid(2462, 5734, 0))
             spawnTempleNpc("npc.tote_felix_temple", CoordGrid(2464, 5712, 0))
             spawnTempleNpc("npc.tote_cordelia_temple", CoordGrid(2466, 5733, 0))
-            spawnTempleNpc("npc.tote_great_guardian", CoordGrid(2461, 5725, 0))
+            spawnTempleNpc(
+                "npc.tote_great_guardian",
+                CoordGrid(2461, 5725, 0),
+                face = CoordGrid(2463, 5744, 0),
+                spawnDirection = Direction.North,
+            )
         }
     }
 
@@ -255,21 +269,36 @@ constructor(
         startDarkMageDialogue(npc)
     }
 
-    public fun spawnTempleNpc(type: String, coords: CoordGrid) {
+    public fun spawnTempleNpc(
+        type: String,
+        coords: CoordGrid,
+        face: CoordGrid? = null,
+        spawnDirection: Direction? = null,
+    ) {
         val existing = npcRepo.findAll(coords).any { it.visType.internalName == type }
         if (existing) {
             return
         }
-        npcRepo.add(Npc(type, coords), TempleNpcLifespan)
+        val npc = Npc(type, coords)
+        if (face != null) {
+            npc.faceSquare(face)
+        }
+        npc.respawnDir = spawnDirection ?: face?.let { directionTo(coords, it) } ?: npc.respawnDir
+        npcRepo.add(npc, TempleNpcLifespan)
     }
 
-    internal fun spawnSceneNpc(type: String, coords: CoordGrid, face: CoordGrid? = null): Npc {
+    internal fun spawnSceneNpc(
+        type: String,
+        coords: CoordGrid,
+        face: CoordGrid? = null,
+        spawnDirection: Direction? = null,
+    ): Npc {
         val npc = Npc(type, coords)
         npc.movementLocked = true
         if (face != null) {
             npc.faceSquare(face)
-            npc.respawnDir = directionTo(coords, face)
         }
+        npc.respawnDir = spawnDirection ?: face?.let { directionTo(coords, it) } ?: npc.respawnDir
         npcRepo.add(npc, SCENE_NPC_LIFESPAN)
         return npc
     }
@@ -344,6 +373,66 @@ constructor(
                 LocShape.CentrepieceStraight,
             )
         }
+    }
+
+    internal fun openRiftEntry() {
+        ensureLoc(
+            RIFT_ENTRY,
+            "loc.gotr_entry_noop",
+            LocAngle.East,
+            LocShape.CentrepieceStraight,
+        )
+        for (x in 2400..2401) {
+            ensureLoc(
+                CoordGrid(x, 5680, 0),
+                "loc.invisible_type8_blockrange",
+                LocAngle.West,
+                LocShape.CentrepieceStraight,
+            )
+        }
+    }
+
+    internal fun openTempleBounds() {
+        for (x in 2397..2399) {
+            ensureLoc(
+                CoordGrid(x, 5680, 0),
+                "loc.invisible_type8_blockrange",
+                LocAngle.West,
+                LocShape.CentrepieceStraight,
+            )
+        }
+    }
+
+    internal fun openTutorialRift() {
+        ensureLoc(
+            TUTORIAL_RIFT,
+            "loc.gotr_abyssal_rift",
+            LocAngle.West,
+            LocShape.CentrepieceStraight,
+        )
+        for (coords in TUTORIAL_RIFT_TUBES) {
+            ensureLoc(
+                coords,
+                "loc.fx_warp01_tube01",
+                LocAngle.East,
+                LocShape.CentrepieceStraight,
+            )
+        }
+        ensureObj("obj.bronze_pickaxe", CoordGrid(2461, 5708, 0))
+        ensureObj("obj.chisel", CoordGrid(2465, 5708, 0))
+    }
+
+    private fun ensureLoc(coords: CoordGrid, type: String, angle: LocAngle, shape: LocShape) {
+        if (!locRepo.findLoc(coords, type)) {
+            locRepo.add(coords, type, Int.MAX_VALUE, angle, shape)
+        }
+    }
+
+    private fun ensureObj(type: String, coords: CoordGrid) {
+        if (objRepo.findAll(coords).any()) {
+            return
+        }
+        objRepo.add(type, coords, Int.MAX_VALUE)
     }
 
     internal fun spotanimAt(spotanim: String, coords: CoordGrid, height: Int = 0, delay: Int = 0) {
@@ -445,9 +534,13 @@ constructor(
         const val SCENE_NPC_LIFESPAN = 1_000
         val TOWER_PORTAL = CoordGrid(3104, 9574, 0)
         val TEMPLE_CENTER = CoordGrid(2440, 5690, 0)
+        val RIFT_ENTRY = CoordGrid(2397, 5628, 0)
         val RIFT_TUBE_TILES =
             listOf(CoordGrid(2397, 5684, 0), CoordGrid(2398, 5684, 0), CoordGrid(2399, 5684, 0))
         val RIFT_CORE = CoordGrid(2396, 5686, 0)
+        val TUTORIAL_RIFT = CoordGrid(2460, 5750, 0)
+        val TUTORIAL_RIFT_TUBES =
+            listOf(CoordGrid(2461, 5748, 0), CoordGrid(2462, 5748, 0), CoordGrid(2463, 5748, 0))
         val ACTOR_TYPES =
             setOf(
                 "npc.tote_persten_temple",

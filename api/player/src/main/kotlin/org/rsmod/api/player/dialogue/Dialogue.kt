@@ -220,6 +220,16 @@ public class Dialogue(
         access.chatNpcSpecific(title, type, mesanim, text)
     }
 
+    /** @see [ProtectedAccess.chatNpcSpecificAnim] */
+    public suspend fun chatNpcSpecificAnim(
+        title: String,
+        type: String,
+        chatanim: Int,
+        text: String,
+    ) {
+        access.chatNpcSpecificAnim(title, type, chatanim, text)
+    }
+
     /** @see [ProtectedAccess.chatNpcSpecificNp] */
     public fun chatNpcSpecificNp(
         title: String,

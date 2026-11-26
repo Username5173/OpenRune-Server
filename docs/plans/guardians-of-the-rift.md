@@ -1,7 +1,8 @@
 # Guardians of the Rift + Temple of the Eye — implementation plan
 
 Status: M0-M4 implemented and live-tested; M5 partially implemented; M6 not started; the Temple
-of the Eye quest track is in progress. Last updated 2026-11-25 (Temple of the Eye quest live-verified).
+of the Eye quest track is complete, with the Enter the Abyss miniquest now implemented. Last
+updated 2026-11-25 (Enter the Abyss implemented).
 
 Branch: `feature/guardians-of-the-rift`, based on `origin/main` (`fb1d598d`).
 
@@ -55,14 +56,22 @@ Decisions recorded 2026-11-23:
   the final Sedridor report. Completion was confirmed at `tote=130`, `varp.qp=1`, medium pouch in
   the inventory and the expected Runecraft reward (5,000 base, scaled by the server rate). The
   post-quest Sedridor dialogue and the GotR portal entry were also verified.
-  Two live bugs were fixed: the Mage of Zamorak was invisible while `varp.abyssal_miniquest` was 0,
-  so the quest now sets it when the amulet is received (and on login for stage >= 10); and the
-  vision message box overflowed the client's page buffer, so it is split into six short boxes.
+  The Mage of Zamorak visibility hack is gone: **Enter the Abyss** is now its own miniquest
+  (`miniquest_entertheabyss`, `varp.abyssal_miniquest`, stages 0..4) with the Wilderness/Varrock
+  mage dialogue, scrying-orb readings from the five essence-mine teleporters (`rcu_essencespot_*`
+  varbits), the pre/post Battle Runes shops, the 1,000 Runecraft XP, abyssal book and small pouch
+  rewards, the Abyss teleport and the post-quest lore/incantation dialogue. Temple of the Eye now
+  checks real `miniquest_entertheabyss` completion. The vision message box overflow was fixed by
+  splitting it into six short boxes.
   Known gaps for the next pass: the full Guardians of the Rift tutorial is currently summarised by
-  the Great Guardian instead of the per-cell/guardian/altar steps; the camera/cutscene
-  choreography is simplified; the tutorial's extra ~4,210 Runecraft XP is not granted; and the
-  medium-pouch "already acquired" check covers the inventory, not the bank. Evidence: the wiki
-  transcript plus `temple_of_the_eye.txt` in the quest captures directory.
+  the Great Guardian instead of the per-cell/guardian/altar steps; the cutscene camera, actors,
+  music/title timing, staggered arrivals, rift monster spawns and chathead animations now follow
+  the capture, but the temple/rift scenes still run on the live map rather than the instanced
+  temple copy, so the basement/temple scene-only locs and base-NPC removal are not exact; the
+  tutorial's extra ~4,210 Runecraft XP is not granted; the medium-pouch "already acquired" check
+  covers the inventory, not the bank; and the Abyss's skull/prayer-entry effects beyond the prayer
+  drain are not implemented. Evidence: the wiki transcripts plus `temple_of_the_eye.txt` in the
+  quest captures directory.
 
 
 ## Sources

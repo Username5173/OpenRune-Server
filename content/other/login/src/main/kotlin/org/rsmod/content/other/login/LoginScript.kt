@@ -58,6 +58,9 @@ constructor(
     }
 
     private fun Player.engineLogin() {
+        // OSRS sends npc updates within a 32-tile radius; rsprot's default of 15 hides
+        // scene NPCs that the client is meant to see (notably quest cutscene actors).
+        npcViewDistance = 32
         sendHighPriority()
         sendLowPriority()
         VarPlayerIntMapSetter.set(this, "varbit.player_in_instance", 0)

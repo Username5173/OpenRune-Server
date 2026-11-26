@@ -40,7 +40,15 @@ internal suspend fun ProtectedAccess.lockedScene(
     body: suspend ProtectedAccess.() -> Unit,
 ) {
     try {
-        beginScene(vantage, faceAt, camera, underFade, fadeOutDuration, fadeInDuration, reveal)
+        beginScene(
+            vantage = vantage,
+            faceAt = faceAt,
+            camera = camera,
+            underFade = underFade,
+            fadeOutDuration = fadeOutDuration,
+            fadeInDuration = fadeInDuration,
+            reveal = reveal,
+        )
         body()
     } finally {
         endScene(returnTo, teardown, fadeOutDuration, fadeInDuration, exitCut)
@@ -54,7 +62,10 @@ internal suspend fun ProtectedAccess.beginScene(
     underFade: suspend () -> Unit = {},
     fadeOutDuration: Int = SceneFadeDuration,
     fadeInDuration: Int = SceneFadeDuration,
+    fadeInColour: Int = 0,
+    fadeInTransparency: Int = 255,
     reveal: (suspend ProtectedAccess.() -> Unit)? = null,
+    setup: (suspend ProtectedAccess.() -> Unit)? = null,
 ) {
     fadeOverlay(
         startColour = 0,
@@ -81,8 +92,6 @@ internal suspend fun ProtectedAccess.beginScene(
     // Run viewport-dependent camera scripts after closing the top-level tabs.
     syncDrawDistance()
 
-    camShakeResetAll()
-
     telejump(vantage)
     rebuildAppearance()
 
@@ -97,6 +106,10 @@ internal suspend fun ProtectedAccess.beginScene(
 
     underFade()
 
+    if (setup != null) {
+        setup()
+    }
+
     delay(1)
 
     if (reveal != null) {
@@ -108,8 +121,8 @@ internal suspend fun ProtectedAccess.beginScene(
     fadeOverlay(
         startColour = 0,
         startTransparency = 0,
-        endColour = 0,
-        endTransparency = 255,
+        endColour = fadeInColour,
+        endTransparency = fadeInTransparency,
         clientDuration = fadeInDuration,
     )
 
