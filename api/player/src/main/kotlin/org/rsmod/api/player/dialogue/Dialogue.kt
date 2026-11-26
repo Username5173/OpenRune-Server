@@ -226,8 +226,9 @@ public class Dialogue(
         type: String,
         chatanim: Int,
         text: String,
+        continueDelayTicks: Int = 0,
     ) {
-        access.chatNpcSpecificAnim(title, type, chatanim, text)
+        access.chatNpcSpecificAnim(title, type, chatanim, text, continueDelayTicks)
     }
 
     /** @see [ProtectedAccess.chatNpcSpecificNp] */

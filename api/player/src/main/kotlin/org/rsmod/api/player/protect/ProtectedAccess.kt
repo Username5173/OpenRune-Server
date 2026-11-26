@@ -2887,6 +2887,7 @@ public class ProtectedAccess(
         type: String,
         chatanim: Int,
         text: String,
+        continueDelayTicks: Int = 0,
     ) {
         val alignment = context.alignment
         val pages = alignment.generateChatPageList(text)
@@ -2901,6 +2902,7 @@ public class ProtectedAccess(
                 chatanim = anim,
                 lineHeight = lineHeight,
                 pauseText = constants.cm_pausebutton,
+                continueDelayTicks = continueDelayTicks,
                 eventBus = context.eventBus,
             )
         }
