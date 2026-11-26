@@ -6,12 +6,14 @@ import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.types.aconverted.SpotanimType
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.scene.SceneSession
 import org.rsmod.api.player.interact.NpcInteractions
 import org.rsmod.api.player.stat.statBase
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.repo.npc.NpcRepository
 import org.rsmod.api.repo.obj.ObjRepository
+import org.rsmod.api.repo.region.RegionRepository
 import org.rsmod.api.repo.world.WorldRepository
 import org.rsmod.api.script.onOpHeld1
 import org.rsmod.api.script.onOpHeld5
@@ -31,6 +33,7 @@ import org.rsmod.game.interact.InteractionOp
 import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocShape
 import org.rsmod.game.map.Direction
+import org.rsmod.game.region.Region
 import org.rsmod.map.CoordGrid
 import org.rsmod.map.zone.ZoneKey
 import org.rsmod.plugin.scripts.ScriptContext
@@ -44,6 +47,7 @@ constructor(
     private val npcRepo: NpcRepository,
     private val locRepo: LocRepository,
     private val objRepo: ObjRepository,
+    private val regionRepo: RegionRepository,
     private val worldRepo: WorldRepository,
     private val collision: CollisionFlagMap,
     private val interactions: NpcInteractions,
@@ -62,6 +66,8 @@ constructor(
     ) {
 
     private var Player.owedPouch by boolVarBit("varbit.tote_owed_pouch")
+
+    private val sceneRegions = HashMap<Long, Region>()
 
     internal val puzzleOrder = quest.attribute("ABYSS_ENERGY_ORDER", 0)
     internal val tutorialStep = quest.attribute("RIFT_TUTORIAL_STEP", 0)
@@ -109,6 +115,7 @@ constructor(
         onOpHeld5(StrongCupOfTea) { startDialogue { destroyStrongCupOfTea() } }
 
         onPlayerLogin {
+            player.uuid?.let(sceneRegions::remove)?.let(regionRepo::unprotect)
             if (stage(player) >= Stage.TempleCutscene) {
                 openTowerPortal()
             }
@@ -132,6 +139,22 @@ constructor(
         }
         clearTempleActors()
         spawnTempleActors(player)
+    }
+
+    internal fun openScene(access: ProtectedAccess): SceneSession? {
+        val region = regionRepo.add(TempleOfTheEyeScene.Montage.template) ?: return null
+        regionRepo.protect(region)
+        access.player.uuid?.let { sceneRegions[it] = region }
+        return SceneSession(access, region, TempleOfTheEyeScene.Montage)
+    }
+
+    internal fun closeScene(access: ProtectedAccess, session: SceneSession?) {
+        if (session == null) {
+            return
+        }
+        session.close()
+        access.player.uuid?.let(sceneRegions::remove)
+        regionRepo.unprotect(session.region)
     }
 
     private fun spawnTempleActors(player: Player) {
@@ -340,10 +363,11 @@ constructor(
         }
     }
 
-    internal fun openTowerPortal() {
-        if (!locRepo.findLoc(TOWER_PORTAL, "loc.tote_portal_to_gotr_noop")) {
+    internal fun openTowerPortal(map: (CoordGrid) -> CoordGrid = { it }) {
+        val portal = map(TOWER_PORTAL)
+        if (!locRepo.findLoc(portal, "loc.tote_portal_to_gotr_noop")) {
             locRepo.add(
-                TOWER_PORTAL,
+                portal,
                 "loc.tote_portal_to_gotr_noop",
                 Int.MAX_VALUE,
                 LocAngle.East,
@@ -352,11 +376,12 @@ constructor(
         }
     }
 
-    internal fun openTempleRift() {
+    internal fun openTempleRift(map: (CoordGrid) -> CoordGrid = { it }) {
         for (coords in RIFT_TUBE_TILES) {
-            if (!locRepo.findLoc(coords, "loc.fx_warp01_tube01")) {
+            val mapped = map(coords)
+            if (!locRepo.findLoc(mapped, "loc.fx_warp01_tube01")) {
                 locRepo.add(
-                    coords,
+                    mapped,
                     "loc.fx_warp01_tube01",
                     Int.MAX_VALUE,
                     LocAngle.East,
@@ -364,9 +389,10 @@ constructor(
                 )
             }
         }
-        if (!locRepo.findLoc(RIFT_CORE, "loc.gotr_abyssal_rift")) {
+        val core = map(RIFT_CORE)
+        if (!locRepo.findLoc(core, "loc.gotr_abyssal_rift")) {
             locRepo.add(
-                RIFT_CORE,
+                core,
                 "loc.gotr_abyssal_rift",
                 Int.MAX_VALUE,
                 LocAngle.West,
@@ -375,16 +401,16 @@ constructor(
         }
     }
 
-    internal fun openRiftEntry() {
+    internal fun openRiftEntry(map: (CoordGrid) -> CoordGrid = { it }) {
         ensureLoc(
-            RIFT_ENTRY,
+            map(RIFT_ENTRY),
             "loc.gotr_entry_noop",
             LocAngle.East,
             LocShape.CentrepieceStraight,
         )
         for (x in 2400..2401) {
             ensureLoc(
-                CoordGrid(x, 5680, 0),
+                map(CoordGrid(x, 5680, 0)),
                 "loc.invisible_type8_blockrange",
                 LocAngle.West,
                 LocShape.CentrepieceStraight,
@@ -392,10 +418,10 @@ constructor(
         }
     }
 
-    internal fun openTempleBounds() {
+    internal fun openTempleBounds(map: (CoordGrid) -> CoordGrid = { it }) {
         for (x in 2397..2399) {
             ensureLoc(
-                CoordGrid(x, 5680, 0),
+                map(CoordGrid(x, 5680, 0)),
                 "loc.invisible_type8_blockrange",
                 LocAngle.West,
                 LocShape.CentrepieceStraight,
@@ -403,23 +429,23 @@ constructor(
         }
     }
 
-    internal fun openTutorialRift() {
+    internal fun openTutorialRift(map: (CoordGrid) -> CoordGrid = { it }) {
         ensureLoc(
-            TUTORIAL_RIFT,
+            map(TUTORIAL_RIFT),
             "loc.gotr_abyssal_rift",
             LocAngle.West,
             LocShape.CentrepieceStraight,
         )
         for (coords in TUTORIAL_RIFT_TUBES) {
             ensureLoc(
-                coords,
+                map(coords),
                 "loc.fx_warp01_tube01",
                 LocAngle.East,
                 LocShape.CentrepieceStraight,
             )
         }
-        ensureObj("obj.bronze_pickaxe", CoordGrid(2461, 5708, 0))
-        ensureObj("obj.chisel", CoordGrid(2465, 5708, 0))
+        ensureObj("obj.bronze_pickaxe", map(CoordGrid(2461, 5708, 0)))
+        ensureObj("obj.chisel", map(CoordGrid(2465, 5708, 0)))
     }
 
     private fun ensureLoc(coords: CoordGrid, type: String, angle: LocAngle, shape: LocShape) {

@@ -31,8 +31,9 @@ public class SceneSession(
     public fun useWindow(
         window: SceneWindow,
         viewName: String = window.defaultView,
+        reload: Boolean = !regionLoaded,
     ) {
-        val area = window.buildArea(region, viewName, reload = !regionLoaded)
+        val area = window.buildArea(region, viewName, reload = reload)
         access.player.sceneBuildArea = area
         access.player.buildArea = area.base
         access.player.regionRebuildPending = true

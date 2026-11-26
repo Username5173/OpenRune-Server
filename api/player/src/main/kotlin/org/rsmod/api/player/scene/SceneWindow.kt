@@ -21,9 +21,10 @@ public data class SceneBlock(
     public val destX: Int,
     public val destZ: Int,
     public val rotation: Int,
+    public val level: Int = 0,
 )
 
-public data class SceneCell(public val x: Int, public val z: Int)
+public data class SceneCell(public val x: Int, public val z: Int, public val level: Int = 0)
 
 /**
  * A camera/build-area vantage over a shared [SceneWindow] table. OSRS can reuse the same copied map
@@ -63,6 +64,9 @@ public class SceneWindow(
             }
             require(block.rotation in 0..3) {
                 "Scene block rotation must be within range [0..3]. (name=$name, block=$block)"
+            }
+            require(block.level in 0..3) {
+                "Scene block level must be within range [0..3]. (name=$name, block=$block)"
             }
             for (x in 0 until block.zoneWidth) {
                 for (z in 0 until block.zoneLength) {
@@ -115,8 +119,9 @@ public class SceneWindow(
                             zoneWidth = block.zoneWidth,
                             zoneLength = block.zoneLength,
                         )
-                    val dest = SceneCell(block.destX + rx, block.destZ + rz)
-                    val source = ZoneKey(block.sourceX + x, block.sourceZ + z, 0)
+                    val dest = SceneCell(block.destX + rx, block.destZ + rz, block.level)
+                    val source =
+                        ZoneKey(block.sourceX + x, block.sourceZ + z, block.level)
                     result[dest] = RegionZoneCopy(source, block.rotation, flag)
                 }
             }
@@ -139,7 +144,7 @@ public class SceneWindow(
         val center = regionBase.translate(view.buildCenterX, view.buildCenterZ)
         val zones =
             zones().mapKeys { (cell, _) ->
-                ZoneKey(regionBase.x + cell.x, regionBase.z + cell.z, 0)
+                ZoneKey(regionBase.x + cell.x, regionBase.z + cell.z, cell.level)
             }
         return SceneBuildArea(base, center, reload, zones)
     }
@@ -163,7 +168,7 @@ public class SceneWindow(
 
     internal fun copyInto(template: RegionStaticTemplate) {
         for (block in blocks) {
-            template.copy(block.sourceX, block.sourceZ, 0) {
+            template.copy(block.sourceX, block.sourceZ, block.level) {
                 regionZoneX = block.destX
                 regionZoneZ = block.destZ
                 zoneWidth = block.zoneWidth
