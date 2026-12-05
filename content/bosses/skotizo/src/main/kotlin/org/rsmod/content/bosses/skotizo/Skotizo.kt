@@ -30,7 +30,7 @@ constructor(
             val melee = ability("melee", melee())
             val magic = ability("magic", magic())
 
-            phase(PHASE_FIGHT, lockMovement = true) {
+            phase(PHASE_FIGHT) {
                 weightedSelectorRandom {
                     +random(melee, weight = MELEE_WEIGHT, requires = WithinMeleeRange)
                     +random(magic, weight = MAGIC_WEIGHT, requires = targetWithin(MAGIC_RANGE))

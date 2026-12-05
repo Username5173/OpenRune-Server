@@ -335,6 +335,31 @@ constructor(
         return true
     }
 
+    fun randomSpawnTile(session: InstanceSession, size: Int): CoordGrid? {
+        repeat(RANDOM_TILE_ATTEMPTS) {
+            val x = deps.random.of(ARENA_MIN_X, ARENA_MAX_X - size + 1)
+            val z = deps.random.of(ARENA_MIN_Z, ARENA_MAX_Z - size + 1)
+            val tile = CoordGrid(x, z, 0)
+            if (isFootprintWalkable(session, tile, size)) return tile
+        }
+        return null
+    }
+
+    private fun isFootprintWalkable(
+        session: InstanceSession,
+        tile: CoordGrid,
+        size: Int,
+    ): Boolean {
+        for (dx in 0 until size) {
+            for (dz in 0 until size) {
+                val coord = CoordGrid(tile.x + dx, tile.z + dz, tile.level)
+                val resolved = manager.resolveCoord(session, coord) ?: return false
+                if (manager.isWalkBlocked(session, resolved)) return false
+            }
+        }
+        return true
+    }
+
     private fun randomArenaTile(
         session: InstanceSession,
         near: CoordGrid? = null,
