@@ -46,7 +46,6 @@ object PetDropsTable {
         drop("npc.snakeboss_boss_ranged", "obj.snakepet", 4000)
         drop("npc.snakeboss_boss_melee", "obj.snakepet", 4000)
         drop("npc.snakeboss_boss_magic", "obj.snakepet", 4000)
-        drop("npc.cata_boss", "obj.skotizopet", 65)
         drop("npc.zalcano", "obj.zalcanopet", 2250)
         drop("npc.tzhaar_fightcave_swarm_boss", "obj.jad_pet", 200)
         drop("npc.venenatis", "obj.venenatis_pet", 1500)

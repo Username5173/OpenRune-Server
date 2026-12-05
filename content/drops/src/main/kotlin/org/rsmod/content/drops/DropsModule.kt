@@ -5,6 +5,7 @@ import org.rsmod.api.droptable.DropRateBoosts
 import org.rsmod.api.droptable.KillRollContext
 import org.rsmod.api.droptable.NpcKillExtraDrops
 import org.rsmod.api.droptable.toml.DropTableTomlResolver
+import org.rsmod.content.drops.catacombs.CatacombsDropHook
 import org.rsmod.content.drops.toml.ContentDropTableTomlResolver
 import org.rsmod.content.slayer.core.MortimerAssignment
 import org.rsmod.plugin.module.PluginModule
@@ -18,6 +19,7 @@ public class DropsModule : PluginModule() {
         bind(DropTableTomlResolver::class.java).to(ContentDropTableTomlResolver::class.java)
         newSetBinding<NpcKillExtraDrops>()
         addSetBinding<NpcDeathKillHook>(NpcDropTableKillHook::class.java)
+        addSetBinding<NpcDeathKillHook>(CatacombsDropHook::class.java)
     }
 
     private companion object {
