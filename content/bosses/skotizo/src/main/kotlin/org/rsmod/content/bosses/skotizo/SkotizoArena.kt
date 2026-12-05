@@ -21,6 +21,7 @@ import org.rsmod.events.EventBus
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.hit.HitBuilder
+import org.rsmod.game.interact.InteractionPlayer
 import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocInfo
 import org.rsmod.game.loc.LocShape
@@ -48,6 +49,7 @@ constructor(
         altars.forEach { altar ->
             scheduleAltarWake(sessionId, altar, deps.random.of(ALTAR_TIMER_MIN, ALTAR_TIMER_MAX))
         }
+        watchBossTarget(state)
     }
 
     fun unregister(sessionId: InstanceId) {
@@ -97,9 +99,33 @@ constructor(
     fun startBossCombat(state: ArenaState, player: Player) {
         val boss = state.boss
         if (!boss.isSlotAssigned || boss.hitpoints <= 0) return
+        state.combatStarted = true
         boss.apRangeOverride = BOSS_ATTACK_RANGE
         boss.facePlayer(player)
         boss.apPlayer2(player, aiInteractions)
+    }
+
+    private fun watchBossTarget(state: ArenaState) {
+        if (states[state.sessionId] !== state || state.destroyed || state.deathHandled) return
+        val boss = state.boss
+        if (!boss.isSlotAssigned || boss.hitpoints <= 0) return
+        val player = state.players().firstOrNull() ?: return
+        if (state.combatStarted) {
+            val session = manager.sessionForId(state.sessionId) ?: return
+            if (inArena(session, player)) {
+                val interaction = boss.interaction
+                val targeted = interaction is InteractionPlayer && interaction.target.uid == player.uid
+                if (!targeted) startBossCombat(state, player)
+            }
+        }
+        deps.worldQueues.add(1) { watchBossTarget(state) }
+    }
+
+    private fun inArena(session: InstanceSession, player: Player): Boolean {
+        val source = sourceCoord(session, player.coords)
+        return source.level == 0 &&
+            source.x in ARENA_MIN_X..ARENA_MAX_X &&
+            source.z in ARENA_MIN_Z..ARENA_MAX_Z
     }
 
     fun onBossDeath(state: ArenaState) {
@@ -213,7 +239,11 @@ constructor(
     }
 
     fun closeHud(state: ArenaState) {
-        state.players().forEach { it.ifCloseSub(INTERFACE_HUD, eventBus) }
+        state.players().forEach(::closeHudFor)
+    }
+
+    fun closeHudFor(player: Player) {
+        player.ifCloseSub(INTERFACE_HUD, eventBus)
     }
 
     private fun scheduleAltarWake(
@@ -392,6 +422,7 @@ constructor(
     ) {
         var destroyed: Boolean = false
         var deathHandled: Boolean = false
+        var combatStarted: Boolean = false
         var addsSpawned: Boolean = false
         var addsSpawnedOnce: Boolean = false
         var minionsAlive: Int = 0

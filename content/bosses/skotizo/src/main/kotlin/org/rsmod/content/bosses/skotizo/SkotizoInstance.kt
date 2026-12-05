@@ -46,6 +46,7 @@ constructor(
     override fun ScriptContext.configure() {
         onEnterObject { catacombsAltarTeleport() }
         onExitObject { defaultLeaveFlow() }
+        onInstancePlayerLeave { arena.closeHudFor(player) }
         onOpLocU(CATACOMBS_ALTAR, DARK_TOTEM) { enterLair(it.loc) }
     }
 
