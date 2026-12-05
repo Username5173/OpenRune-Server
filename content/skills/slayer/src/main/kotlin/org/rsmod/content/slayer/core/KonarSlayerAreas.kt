@@ -66,6 +66,14 @@ object KonarSlayerAreas {
         }
 
         val areaName = RSCM.getReverseMapping(RSCMType.AREA, areaId)
+        if (areaName == CATACOMBS_AREA && npc.isSkotizoLairNpc()) return true
         return areaChecker.inArea(areaName, npc.coords)
     }
+
+    private fun Npc.isSkotizoLairNpc(): Boolean =
+        visType.isType("npc.cata_boss") ||
+            visType.isType("npc.cata_boss_ankou") ||
+            visType.isType("npc.cata_boss_minion")
+
+    private const val CATACOMBS_AREA = "area.catacombs_of_kourend"
 }

@@ -1,0 +1,24 @@
+package org.rsmod.content.drops.tables.monsters
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+class SkotizoDropTableTest {
+    @Test
+    fun `ties pick the base piece first`() {
+        val counts = mapOf("obj.cata_totem1" to 2, "obj.cata_totem2" to 2, "obj.cata_totem3" to 2)
+        assertEquals("obj.cata_totem1", leastOwnedTotemPiece(counts))
+    }
+
+    @Test
+    fun `the piece with the fewest owned is chosen`() {
+        val counts = mapOf("obj.cata_totem1" to 4, "obj.cata_totem2" to 1, "obj.cata_totem3" to 3)
+        assertEquals("obj.cata_totem2", leastOwnedTotemPiece(counts))
+    }
+
+    @Test
+    fun `missing pieces count as zero`() {
+        val counts = mapOf("obj.cata_totem1" to 1, "obj.cata_totem2" to 1)
+        assertEquals("obj.cata_totem3", leastOwnedTotemPiece(counts))
+    }
+}
