@@ -21,6 +21,7 @@ import org.rsmod.events.EventBus
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.hit.HitBuilder
+import org.rsmod.game.interact.InteractionNpc
 import org.rsmod.game.interact.InteractionPlayer
 import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocInfo
@@ -115,10 +116,85 @@ constructor(
             if (inArena(session, player)) {
                 val interaction = boss.interaction
                 val targeted = interaction is InteractionPlayer && interaction.target.uid == player.uid
-                if (!targeted) startBossCombat(state, player)
+                val inRange =
+                    boss.spawnCoords.chebyshevDistance(player.coords) <= boss.type.maxRange
+                if (!inRange) {
+                    if (!targeted) boss.noneMode()
+                } else if (!targeted) {
+                    startBossCombat(state, player)
+                }
             }
         }
+        watchAdds(state, player)
         deps.worldQueues.add(1) { watchBossTarget(state) }
+    }
+
+    private fun watchAdds(state: ArenaState, player: Player) {
+        for (npc in state.ownedNpcs.toList()) {
+            if (!npc.isVisType("npc.cata_boss_minion")) continue
+            if (!npc.isSlotAssigned || npc.hitpoints <= 0) continue
+            val interaction = npc.interaction
+            val targeted = interaction is InteractionPlayer && interaction.target.uid == player.uid
+            val inRange = npc.spawnCoords.chebyshevDistance(player.coords) <= npc.type.maxRange
+            if (inRange) {
+                if (!targeted) npc.apPlayer2(player, aiInteractions)
+            } else if (!targeted) {
+                npc.noneMode()
+            }
+        }
+    }
+
+    private fun watchAnkou(state: ArenaState) {
+        if (states[state.sessionId] !== state || state.destroyed || state.deathHandled) return
+        if (!state.ankouAlive) return
+        val ankou = state.ankou ?: return
+        if (!ankou.isSlotAssigned || ankou.hitpoints <= 0) return
+        val player = state.players().firstOrNull() ?: return
+        val interaction = ankou.interaction
+        val targeted = interaction is InteractionPlayer && interaction.target.uid == player.uid
+        if (playerAttackingAltar(state, player)) {
+            if (targeted) ankou.defaultMode()
+        } else if (!targeted) {
+            val inAggroRange =
+                ankou.coords.chebyshevDistance(player.coords) <= state.ankouAggroRange
+            val retaliates = playerAttackingNpc(player, ankou)
+            val huntsBoss = playerAttackingBoss(state, player) && inAggroRange
+            if (retaliates || huntsBoss) {
+                ankou.apPlayer2(player, aiInteractions)
+                ankou.facePlayer(player)
+            }
+        }
+        deps.worldQueues.add(1) { watchAnkou(state) }
+    }
+
+    private fun playerAttackingAltar(state: ArenaState, player: Player): Boolean {
+        val interaction = player.interaction
+        return interaction is InteractionNpc &&
+            state.altars.any { it.npc.uid == interaction.target.uid }
+    }
+
+    private fun playerAttackingBoss(state: ArenaState, player: Player): Boolean =
+        playerAttackingNpc(player, state.boss)
+
+    private fun playerAttackingNpc(player: Player, npc: Npc): Boolean {
+        val interaction = player.interaction
+        return interaction is InteractionNpc && interaction.target.uid == npc.uid
+    }
+
+    private fun isOppositeSide(
+        session: InstanceSession,
+        state: ArenaState,
+        player: Player,
+        tile: CoordGrid,
+    ): Boolean {
+        val boss = sourceCoord(session, state.boss.coords)
+        val center = boss.translate(state.boss.size / 2, state.boss.size / 2)
+        val playerCoord = sourceCoord(session, player.coords)
+        val ankouX = tile.x - center.x
+        val ankouZ = tile.z - center.z
+        val playerX = playerCoord.x - center.x
+        val playerZ = playerCoord.z - center.z
+        return ankouX * playerX + ankouZ * playerZ < 0
     }
 
     private fun inArena(session: InstanceSession, player: Player): Boolean {
@@ -273,7 +349,7 @@ constructor(
             val tile =
                 randomArenaTile(session, near = playerSource, radius = MINION_SPAWN_RADIUS)
                     ?: return@repeat
-            if (!spawnAdd(state, session, "npc.cata_boss_minion", tile, player)) return@repeat
+            if (spawnAdd(state, session, "npc.cata_boss_minion", tile, player) == null) return@repeat
             deps.worldRepo.soundArea(
                 bossCoords ?: player.coords,
                 SUMMON_SOUND,
@@ -292,8 +368,20 @@ constructor(
         if (state.destroyed || state.deathHandled || state.ankouAlive) return
         val session = manager.sessionForId(state.sessionId) ?: return
         val tile = randomArenaTile(session) ?: return
-        if (!spawnAdd(state, session, "npc.cata_boss_ankou", tile, player)) return
+        val wander = playerAttackingAltar(state, player) || isOppositeSide(session, state, player, tile)
+        val ankou =
+            spawnAdd(
+                state,
+                session,
+                "npc.cata_boss_ankou",
+                tile,
+                player,
+                aggressive = !wander,
+            ) ?: return
+        state.ankou = ankou
         state.ankouAlive = true
+        state.ankouAggroRange = ankou.type.huntRange.coerceAtLeast(1)
+        watchAnkou(state)
     }
 
     private fun scheduleAnkou(state: ArenaState) {
@@ -317,22 +405,27 @@ constructor(
         type: String,
         tile: CoordGrid,
         player: Player,
-    ): Boolean {
-        val resolved = manager.resolveCoord(session, tile) ?: return false
-        val npcType = ServerCacheManager.getNpc(type.asRSCM(RSCMType.NPC)) ?: return false
+        aggressive: Boolean = true,
+    ): Npc? {
+        val resolved = manager.resolveCoord(session, tile) ?: return null
+        val npcType = ServerCacheManager.getNpc(type.asRSCM(RSCMType.NPC)) ?: return null
         val npc = Npc(npcType, resolved)
-        npc.mode = NpcMode.ApPlayer2
+        npc.mode = if (aggressive) NpcMode.ApPlayer2 else NpcMode.Wander
         deps.npcRepo.add(npc, Int.MAX_VALUE)
         npc.respawns = false
         manager.attachNpc(session.id, npc)
         state.ownedNpcs += npc
-        npc.facePlayer(player)
-        npc.apPlayer2(player, aiInteractions)
+        if (aggressive) {
+            npc.facePlayer(player)
+            npc.apPlayer2(player, aiInteractions)
+        } else {
+            npc.setHunt(0)
+        }
         deps.worldRepo.spotanimMap(
             SpotanimType(SUMMON_GRAPHIC.asRSCM(RSCMType.SPOTANIM)),
             resolved,
         )
-        return true
+        return npc
     }
 
     fun randomSpawnTile(session: InstanceSession, size: Int): CoordGrid? {
@@ -399,6 +492,7 @@ constructor(
         }
         if (npc.isVisType("npc.cata_boss_ankou")) {
             state.ankouAlive = false
+            state.ankou = null
             scheduleAnkou(state)
         }
     }
@@ -411,6 +505,8 @@ constructor(
     }
 
     private fun removeOwnedNpcs(state: ArenaState) {
+        state.ankouAlive = false
+        state.ankou = null
         val adds = state.ownedNpcs.toList()
         state.ownedNpcs.clear()
         adds.forEach { if (it.isSlotAssigned) deps.npcRepo.del(it, 0) }
@@ -452,6 +548,8 @@ constructor(
         var addsSpawnedOnce: Boolean = false
         var minionsAlive: Int = 0
         var ankouAlive: Boolean = false
+        var ankou: Npc? = null
+        var ankouAggroRange: Int = 5
         var ankouScheduled: Boolean = false
         val ownedNpcs: MutableList<Npc> = mutableListOf()
     }

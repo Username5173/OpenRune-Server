@@ -12015,6 +12015,8 @@ inherit = "npc.kourend_black_dragon"
 [[npc]]
 id = "npc.cata_boss"
 inherit = "npc.cata_boss"
+defaultMode = "None"
+maxRange = 10
 wanderRange = 0
 respawnRate = 100
 [npc.params]
@@ -16914,7 +16916,8 @@ blockWalk = "None"
 [[npc]]
 id = "npc.cata_boss_ankou"
 inherit = "npc.cata_boss_ankou"
-wanderRange = 0
+maxRange = 10
+wanderRange = 5
 respawnRate = 100
 [npc.params]
 "param.demon"=1
@@ -17101,6 +17104,8 @@ inherit = "npc.arceuus_reanimated_demon"
 [[npc]]
 id = "npc.cata_boss_minion"
 inherit = "npc.cata_boss_minion"
+defaultMode = "None"
+maxRange = 10
 wanderRange = 0
 respawnRate = 100
 [npc.params]
