@@ -11,8 +11,9 @@ import jakarta.inject.Singleton
 import org.rsmod.api.bosses.runtime.BossDeps
 import org.rsmod.api.instances.InstanceId
 import org.rsmod.api.instances.InstanceManager
-import org.rsmod.api.player.output.ChatType
-import org.rsmod.api.player.output.mes
+import org.rsmod.api.instances.InstanceSession
+import org.rsmod.api.npc.apPlayer2
+import org.rsmod.api.npc.interact.AiPlayerInteractions
 import org.rsmod.api.player.output.runClientScript
 import org.rsmod.api.player.ui.ifCloseSub
 import org.rsmod.api.player.ui.ifOpenOverlay
@@ -23,7 +24,6 @@ import org.rsmod.game.hit.HitBuilder
 import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocInfo
 import org.rsmod.game.loc.LocShape
-import org.rsmod.game.map.Direction
 import org.rsmod.map.CoordGrid
 
 @Singleton
@@ -33,6 +33,7 @@ constructor(
     private val deps: BossDeps,
     private val manager: InstanceManager,
     private val eventBus: EventBus,
+    private val aiInteractions: AiPlayerInteractions,
 ) {
     private val states = mutableMapOf<InstanceId, ArenaState>()
 
@@ -77,40 +78,58 @@ constructor(
     private fun isArclightOrEmberlight(weapon: ItemServerType?): Boolean =
         weapon?.isAnyType("obj.arclight", "obj.emberlight") == true
 
+    fun onCombatTick(npc: Npc, player: Player) {
+        val state = stateOf(npc) ?: return
+        if (state.deathHandled || state.addsSpawned) return
+        if (npc.hitpoints > ADD_SPAWN_HP) return
+        val encounter = deps.encounterRegistry.of(npc)
+        val tick = currentTick()
+        val nextAttack = encounter.nextAttackTick ?: (encounter.lastAbilityTick + ATTACK_RATE)
+        if (tick < nextAttack) return
+        if (state.addsSpawnedOnce && deps.random.of(RESUMMON_CHANCE_DENOM) != 0) return
+        if (!spawnAdds(state, player)) return
+        npc.say(MINION_CHANT)
+        encounter.lastAbilityTick = tick
+        encounter.nextAttackTick = null
+        encounter.busyUntil = tick + 1
+    }
+
+    fun startBossCombat(state: ArenaState, player: Player) {
+        val boss = state.boss
+        if (!boss.isSlotAssigned || boss.hitpoints <= 0) return
+        boss.apRangeOverride = BOSS_ATTACK_RANGE
+        boss.facePlayer(player)
+        boss.apPlayer2(player, aiInteractions)
+    }
+
+    fun onBossDeath(state: ArenaState) {
+        if (state.deathHandled) return
+        state.deathHandled = true
+        state.altars.forEach { altar ->
+            if (altar.active) {
+                altar.active = false
+                swapAltar(altar, open = false)
+            }
+        }
+        sendHudZeros(state)
+        closeHud(state)
+        deps.worldQueues.add(HELPER_DESPAWN_TICKS) { removeOwnedNpcs(state) }
+    }
+
     fun activateAltar(state: ArenaState, altar: Altar, player: Player) {
         if (altar.active || altar.cooldownUntil > currentTick()) return
         altar.active = true
-        altar.activeUntil = 0
-        altar.cooldownUntil = currentTick() + ALTAR_COOLDOWN_TICKS
         swapAltar(altar, open = true)
         updateHud(state, player)
         scheduleAnkou(state)
     }
 
-    private fun scheduleAnkou(state: ArenaState) {
-        deps.worldQueues.add(deps.random.of(ANKOU_DELAY_MIN, ANKOU_DELAY_MAX)) {
-            if (state.destroyed || state.ankouAlive) return@add
-            if (!state.altars.any { it.active }) return@add
-            spawnAnkou(state)
-        }
-    }
-
     fun deactivateAltar(state: ArenaState, altar: Altar) {
+        if (!altar.active) return
         altar.active = false
-        altar.activeUntil = 0
+        altar.cooldownUntil = currentTick() + ALTAR_COOLDOWN_TICKS
         swapAltar(altar, open = false)
         state.players().forEach { updateHud(state, it) }
-    }
-
-    fun damageAltar(state: ArenaState, altar: Altar, player: Player, amount: Int) {
-        if (!altar.active) return
-        altar.hitpoints -= amount.coerceAtLeast(0)
-        if (altar.hitpoints > 0) return
-        altar.hitpoints = ALTAR_HITPOINTS
-        deactivateAltar(state, altar)
-        altar.cooldownUntil = currentTick() + ALTAR_COOLDOWN_TICKS
-        player.mes("The altar is deactivated for a minute.", ChatType.Spam)
-        updateHud(state, player)
     }
 
     private fun swapAltar(altar: Altar, open: Boolean) {
@@ -119,8 +138,11 @@ constructor(
         val target = if (open) openType(altar.direction) else closedType(altar.direction)
         val type = ServerCacheManager.getNpc(target.asRSCM(RSCMType.NPC)) ?: return
         val replacement = Npc(type, old.coords)
-        replacement.respawnDir = Direction.South
+        replacement.mode = NpcMode.None
+        replacement.movementLocked = true
+        replacement.ignoreCombatInteractions = true
         deps.npcRepo.add(replacement, Int.MAX_VALUE)
+        replacement.respawns = false
         val session = manager.sessionForId(stateSessionId(altar)) ?: return
         manager.attachNpc(session.id, replacement)
         altar.npc = replacement
@@ -164,7 +186,12 @@ constructor(
         }
 
     private fun updateHud(state: ArenaState, player: Player) {
-        val flags = IntArray(ALTAR_COUNT) { index -> if (state.altars[index].active) 1 else 0 }
+        sendHudFlags(state, player)
+        player.ifOpenOverlay(INTERFACE_HUD, OVERLAY_HUD, eventBus)
+    }
+
+    private fun sendHudFlags(state: ArenaState, player: Player) {
+        val flags = hudFlags(state.altars.filter { it.active }.map { it.direction }.toSet())
         player.runClientScript(
             ALTAR_UPDATE_SCRIPT.asRSCM(RSCMType.CLIENTSCRIPT),
             flags[0],
@@ -172,7 +199,12 @@ constructor(
             flags[2],
             flags[3],
         )
-        player.ifOpenOverlay(INTERFACE_HUD, OVERLAY_HUD, eventBus)
+    }
+
+    fun sendHudZeros(state: ArenaState) {
+        state.players().forEach { player ->
+            player.runClientScript(ALTAR_UPDATE_SCRIPT.asRSCM(RSCMType.CLIENTSCRIPT), 0, 0, 0, 0)
+        }
     }
 
     fun updateHudFor(npc: Npc, player: Player) {
@@ -191,9 +223,9 @@ constructor(
     ) {
         deps.worldQueues.add(delay) {
             val state = states[sessionId] ?: return@add
-            if (state.destroyed || altar.active) return@add
+            if (state.destroyed || state.deathHandled) return@add
             if (!state.boss.isSlotAssigned || state.boss.hitpoints <= 0) return@add
-            if (altar.cooldownUntil <= currentTick()) {
+            if (!altar.active && altar.cooldownUntil <= currentTick()) {
                 val player = state.players().firstOrNull()
                 if (player != null) activateAltar(state, altar, player)
             }
@@ -201,62 +233,132 @@ constructor(
         }
     }
 
-    fun spawnAdds(state: ArenaState) {
-        if (state.destroyed || state.addsSpawned) return
+    private fun spawnAdds(state: ArenaState, player: Player): Boolean {
+        if (state.destroyed || state.deathHandled || state.addsSpawned) return false
+        val session = manager.sessionForId(state.sessionId) ?: return false
+        val playerSource = sourceCoord(session, player.coords)
+        val bossCoords = manager.resolveCoord(session, state.bossTile)
+        var spawned = 0
+        repeat(MINION_COUNT) {
+            val tile =
+                randomArenaTile(session, near = playerSource, radius = MINION_SPAWN_RADIUS)
+                    ?: return@repeat
+            if (!spawnAdd(state, session, "npc.cata_boss_minion", tile, player)) return@repeat
+            deps.worldRepo.soundArea(
+                bossCoords ?: player.coords,
+                SUMMON_SOUND,
+                radius = SUMMON_SOUND_RADIUS,
+            )
+            spawned++
+        }
+        if (spawned == 0) return false
         state.addsSpawned = true
         state.addsSpawnedOnce = true
-        MINION_OFFSETS.forEachIndexed { index, offset ->
-            val tile = state.bossTile.translate(offset.first, offset.second)
-            spawnAdd(state, "npc.cata_boss_minion", tile, MINION_FACINGS[index])
-        }
-        state.minionsAlive = MINION_COUNT
+        state.minionsAlive = spawned
+        return true
     }
 
-    fun spawnAnkou(state: ArenaState) {
-        if (state.destroyed || state.ankouAlive || !state.addsSpawned) return
+    private fun spawnAnkou(state: ArenaState, player: Player) {
+        if (state.destroyed || state.deathHandled || state.ankouAlive) return
+        val session = manager.sessionForId(state.sessionId) ?: return
+        val tile = randomArenaTile(session) ?: return
+        if (!spawnAdd(state, session, "npc.cata_boss_ankou", tile, player)) return
         state.ankouAlive = true
-        val tile = state.bossTile.translate(ANKOU_OFFSET.first, ANKOU_OFFSET.second)
-        spawnAdd(state, "npc.cata_boss_ankou", tile, Direction.South)
+    }
+
+    private fun scheduleAnkou(state: ArenaState) {
+        if (state.ankouScheduled || state.ankouAlive || state.deathHandled || state.destroyed) {
+            return
+        }
+        if (state.altars.none { it.active }) return
+        state.ankouScheduled = true
+        deps.worldQueues.add(deps.random.of(ANKOU_DELAY_MIN, ANKOU_DELAY_MAX)) {
+            state.ankouScheduled = false
+            if (state.deathHandled || state.destroyed || state.ankouAlive) return@add
+            if (state.altars.none { it.active }) return@add
+            val player = state.players().firstOrNull() ?: return@add
+            spawnAnkou(state, player)
+        }
     }
 
     private fun spawnAdd(
         state: ArenaState,
+        session: InstanceSession,
         type: String,
         tile: CoordGrid,
-        facing: Direction,
-    ) {
-        val session = manager.sessionForId(state.sessionId) ?: return
-        val resolved = manager.resolveCoord(session, tile) ?: return
-        val npcType = ServerCacheManager.getNpc(type.asRSCM(RSCMType.NPC)) ?: return
+        player: Player,
+    ): Boolean {
+        val resolved = manager.resolveCoord(session, tile) ?: return false
+        val npcType = ServerCacheManager.getNpc(type.asRSCM(RSCMType.NPC)) ?: return false
         val npc = Npc(npcType, resolved)
-        npc.respawnDir = facing
-        npc.mode = NpcMode.Wander
+        npc.mode = NpcMode.ApPlayer2
         deps.npcRepo.add(npc, Int.MAX_VALUE)
+        npc.respawns = false
         manager.attachNpc(session.id, npc)
         state.ownedNpcs += npc
+        npc.facePlayer(player)
+        npc.apPlayer2(player, aiInteractions)
         deps.worldRepo.spotanimMap(
             SpotanimType(SUMMON_GRAPHIC.asRSCM(RSCMType.SPOTANIM)),
             resolved,
         )
-        deps.worldRepo.soundArea(resolved, SUMMON_SOUND, radius = SUMMON_SOUND_RADIUS)
+        return true
+    }
+
+    private fun randomArenaTile(
+        session: InstanceSession,
+        near: CoordGrid? = null,
+        radius: Int = 0,
+    ): CoordGrid? {
+        val minX = near?.let { maxOf(ARENA_MIN_X, it.x - radius) } ?: ARENA_MIN_X
+        val maxX = near?.let { minOf(ARENA_MAX_X, it.x + radius) } ?: ARENA_MAX_X
+        val minZ = near?.let { maxOf(ARENA_MIN_Z, it.z - radius) } ?: ARENA_MIN_Z
+        val maxZ = near?.let { minOf(ARENA_MAX_Z, it.z + radius) } ?: ARENA_MAX_Z
+        repeat(RANDOM_TILE_ATTEMPTS) {
+            val x = deps.random.of(minX, maxX)
+            val z = deps.random.of(minZ, maxZ)
+            val tile = CoordGrid(x, z, 0)
+            val resolved = manager.resolveCoord(session, tile) ?: return@repeat
+            if (manager.isWalkBlocked(session, resolved)) return@repeat
+            return tile
+        }
+        return null
+    }
+
+    private fun sourceCoord(session: InstanceSession, dest: CoordGrid): CoordGrid {
+        val source = CoordGrid(ARENA_MIN_X, ARENA_MIN_Z, 0)
+        val resolved = manager.resolveCoord(session, source) ?: return dest
+        val offsetX = resolved.x - source.x
+        val offsetZ = resolved.z - source.z
+        return CoordGrid(dest.x - offsetX, dest.z - offsetZ, 0)
     }
 
     fun onAddKilled(state: ArenaState, npc: Npc) {
         state.ownedNpcs.removeAll { it.slotId == npc.slotId }
-        if (state.destroyed) return
-        if (npc.isVisType("npc.cata_boss_minion")) state.minionsAlive--
-        if (npc.isVisType("npc.cata_boss_ankou")) state.ankouAlive = false
-        if (state.minionsAlive <= 0 && state.boss.isSlotAssigned && state.boss.hitpoints > 0) {
-            state.addsSpawned = false
+        if (state.destroyed || state.deathHandled) return
+        if (npc.isVisType("npc.cata_boss_minion")) {
+            state.minionsAlive--
+            if (state.minionsAlive <= 0 && state.boss.isSlotAssigned && state.boss.hitpoints > 0) {
+                state.addsSpawned = false
+            }
+        }
+        if (npc.isVisType("npc.cata_boss_ankou")) {
+            state.ankouAlive = false
+            scheduleAnkou(state)
         }
     }
 
     fun destroy(state: ArenaState) {
+        if (state.destroyed) return
         state.destroyed = true
+        removeOwnedNpcs(state)
+        closeHud(state)
+    }
+
+    private fun removeOwnedNpcs(state: ArenaState) {
         val adds = state.ownedNpcs.toList()
         state.ownedNpcs.clear()
         adds.forEach { if (it.isSlotAssigned) deps.npcRepo.del(it, 0) }
-        closeHud(state)
     }
 
     private fun playersOf(sessionId: InstanceId): List<Player> =
@@ -280,7 +382,6 @@ constructor(
         var active: Boolean = false,
         var activeUntil: Int = 0,
         var cooldownUntil: Int = 0,
-        var hitpoints: Int = ALTAR_HITPOINTS,
     )
 
     class ArenaState(
@@ -290,14 +391,24 @@ constructor(
         val altars: MutableList<Altar>,
     ) {
         var destroyed: Boolean = false
+        var deathHandled: Boolean = false
         var addsSpawned: Boolean = false
         var addsSpawnedOnce: Boolean = false
         var minionsAlive: Int = 0
         var ankouAlive: Boolean = false
+        var ankouScheduled: Boolean = false
         val ownedNpcs: MutableList<Npc> = mutableListOf()
     }
 
     companion object {
+        fun hudFlags(active: Set<AltarDirection>): IntArray =
+            intArrayOf(
+                if (AltarDirection.WEST in active) 1 else 0,
+                if (AltarDirection.EAST in active) 1 else 0,
+                if (AltarDirection.SOUTH in active) 1 else 0,
+                if (AltarDirection.NORTH in active) 1 else 0,
+            )
+
         fun reductionPercent(
             activeAltars: Int,
             demonbane: Boolean,
@@ -307,28 +418,33 @@ constructor(
             return (100 - activeAltars * perAltar).coerceAtLeast(0)
         }
 
-        const val ALTAR_COUNT = 4
-        const val ALTAR_HITPOINTS = 100
         const val ALTAR_REDUCTION_DEMONBANE = 15
         const val ALTAR_REDUCTION_OTHER = 25
         const val ALTAR_COOLDOWN_TICKS = 100
         const val ALTAR_TIMER_MIN = 50
         const val ALTAR_TIMER_MAX = 129
         const val MINION_COUNT = 3
+        const val MINION_SPAWN_RADIUS = 9
+        const val ADD_SPAWN_HP = 150
+        const val ATTACK_RATE = 6
+        const val BOSS_ATTACK_RANGE = 10
+        const val RESUMMON_CHANCE_DENOM = 4
+        const val MINION_CHANT = "Gar mulno ful taglo!"
+        const val HELPER_DESPAWN_TICKS = 5
         const val ANKOU_DELAY_MIN = 25
         const val ANKOU_DELAY_MAX = 75
         const val SUMMON_GRAPHIC = "spotanim.smokepuff_large"
         const val SUMMON_SOUND = "synth.smokepuff"
         const val SUMMON_SOUND_RADIUS = 5
-        val ANKOU_OFFSET = Pair(4, 4)
-        val MINION_OFFSETS =
-            listOf(Pair(-3, 2), Pair(-2, -4), Pair(-1, -5))
-        val MINION_FACINGS =
-            listOf(Direction.SouthEast, Direction.NorthEast, Direction.NorthEast)
         const val CLOSED_ALTAR_LOC = "loc.cata_boss_altar_closed"
         const val OPEN_ALTAR_LOC = "loc.cata_boss_altar_open"
         const val ALTAR_UPDATE_SCRIPT = "clientscript.cata_altar_update"
         const val INTERFACE_HUD = "interface.cata_boss"
         const val OVERLAY_HUD = "component.toplevel_osrs_stretch:overlay_hud"
+        const val ARENA_MIN_X = 2257
+        const val ARENA_MAX_X = 2287
+        const val ARENA_MIN_Z = 5650
+        const val ARENA_MAX_Z = 5677
+        const val RANDOM_TILE_ATTEMPTS = 200
     }
 }

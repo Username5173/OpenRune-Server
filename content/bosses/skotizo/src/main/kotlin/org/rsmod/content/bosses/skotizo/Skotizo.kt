@@ -8,8 +8,12 @@ import org.rsmod.api.bosses.runtime.BossPluginScript
 import org.rsmod.api.bosses.spec.Effect
 import org.rsmod.api.bosses.spec.HitType
 import org.rsmod.api.bosses.spec.ProjectileConfig
+import org.rsmod.api.player.output.mes
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.script.onEvent
+import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.npc.NpcStateEvents
+import org.rsmod.game.hit.Hit
 import org.rsmod.plugin.scripts.ScriptContext
 
 class Skotizo
@@ -26,14 +30,11 @@ constructor(
             val melee = ability("melee", melee())
             val magic = ability("magic", magic())
 
-            phase(PHASE_FIGHT) {
+            phase(PHASE_FIGHT, lockMovement = true) {
                 weightedSelectorRandom {
                     +random(melee, weight = MELEE_WEIGHT, requires = WithinMeleeRange)
-                    +random(magic, weight = MAGIC_WEIGHT)
+                    +random(magic, weight = MAGIC_WEIGHT, requires = targetWithin(MAGIC_RANGE))
                 }
-            }
-            triggers {
-                on(HpBelow(ADD_SPAWN_HP_FRACTION)) runs say(MINION_CHANT)
             }
         }
 
@@ -43,7 +44,8 @@ constructor(
             spec,
             deps,
             onModifyHit = { onModifyHit(npc, hit) },
-            onLethal = { npc -> arena.stateOf(npc)?.let(arena::destroy) },
+            onCombatTick = { target -> arena.onCombatTick(npc, target) },
+            onHit = { onHit(npc, hit) },
         )
         onEvent<NpcStateEvents.Delete> {
             if (npc.isVisType("npc.cata_boss_minion") || npc.isVisType("npc.cata_boss_ankou")) {
@@ -58,26 +60,29 @@ constructor(
         }
     }
 
-    private fun onModifyHit(
-        npc: org.rsmod.game.entity.Npc,
-        hit: org.rsmod.game.hit.HitBuilder,
-    ) {
+    private fun onModifyHit(npc: Npc, hit: org.rsmod.game.hit.HitBuilder) {
         val state = arena.stateOf(npc) ?: return
         if (hit.isFromPlayer) {
             val percent = arena.damageReduction(state, hit)
             if (percent < 100) hit.damage = hit.damage * percent / 100
         }
-        if (npc.hitpoints in 1..ADD_SPAWN_HP && !state.addsSpawned) {
-            if (!state.addsSpawnedOnce || deps.random.randomBoolean(RESUMMON_CHANCE_DENOM)) {
-                arena.spawnAdds(state)
-            }
-        }
+    }
+
+    private fun onHit(npc: Npc, hit: Hit) {
+        if (npc.hitpoints > 0) return
+        val state = arena.stateOf(npc) ?: return
+        if (state.deathHandled) return
+        val player = hit.resolvePlayerSource(deps.playerList) ?: return
+        val count = player.vars["varp.total_cata_boss_kills"] + 1
+        VarPlayerIntMapSetter.set(player, "varp.total_cata_boss_kills", count)
+        player.mes("Your Skotizo kill count is: <col=ff0000>$count</col>.")
+        arena.onBossDeath(state)
     }
 
     private fun melee(): Effect =
         sequence(
             anim(MELEE_ANIM),
-            sound(MELEE_SOUND, radius = SOUND_RADIUS),
+            sound(MELEE_SOUND, radius = SOUND_RADIUS, delay = 20),
             hit {
                 damage(Accuracy(Roll(0..MAX_HIT), meleeAttackType = MeleeAttackType.Stab))
                 type(HitType.Melee)
@@ -91,6 +96,7 @@ constructor(
             projectile(
                 spotanim = MAGIC_PROJECTILE,
                 config = MAGIC_PROJECTILE_CONFIG,
+                onImpact = sound(MAGIC_IMPACT_SOUND, radius = SOUND_RADIUS, at = CurrentTarget),
                 hit =
                     hit {
                         damage(Accuracy(Roll(0..MAX_HIT)))
@@ -105,10 +111,7 @@ constructor(
         const val PHASE_FIGHT = "fight"
         const val ATTACK_RATE = 6
         const val MAX_HIT = 38
-        const val ADD_SPAWN_HP = 150
-        const val ADD_SPAWN_HP_FRACTION = 1.0 / 3.0
-        const val MINION_CHANT = "Gar mulno ful taglo!"
-        const val RESUMMON_CHANCE_DENOM = 4
+        const val MAGIC_RANGE = 10
         const val MELEE_WEIGHT = 3
         const val MAGIC_WEIGHT = 1
         const val SOUND_RADIUS = 10
@@ -119,6 +122,7 @@ constructor(
         const val MAGIC_CAST_SOUND = "synth.telegrab_cast_and_fire"
         const val MAGIC_PROJECTILE = "spotanim.hh_hellfire_burst"
         const val MAGIC_IMPACT = "spotanim.hh_hellfire_hit"
+        const val MAGIC_IMPACT_SOUND = "synth.telegrab_hit"
         const val MAGIC_IMPACT_HEIGHT = 124
 
         val MAGIC_PROJECTILE_CONFIG =
@@ -130,6 +134,7 @@ constructor(
                 angle = 16,
                 progress = 226,
                 stepMultiplier = 10,
+                minFlight = 70,
             )
     }
 }

@@ -3,6 +3,7 @@ package org.rsmod.content.bosses.skotizo
 import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
+import dev.openrune.types.NpcMode
 import jakarta.inject.Inject
 import org.rsmod.api.bosses.runtime.BossDeps
 import org.rsmod.api.instances.BossInstanceRegistry
@@ -10,11 +11,14 @@ import org.rsmod.api.instances.InstanceAccess
 import org.rsmod.api.instances.InstanceArea
 import org.rsmod.api.instances.InstanceManager
 import org.rsmod.api.instances.InstanceScript
+import org.rsmod.api.player.hook.ItemTeleportCaster
 import org.rsmod.api.player.hook.TeleportType
 import org.rsmod.api.player.midiSong
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.script.onOpLocU
+import org.rsmod.api.table.MusicRow
 import org.rsmod.game.entity.Npc
+import org.rsmod.game.entity.Player
 import org.rsmod.game.loc.BoundLocInfo
 import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocShape
@@ -28,6 +32,7 @@ constructor(
     registry: BossInstanceRegistry,
     private val deps: BossDeps,
     private val arena: SkotizoArena,
+    private val teleports: ItemTeleportCaster,
 ) : InstanceScript(registry) {
 
     override fun settingsRow(): String = "dbrow.instance_skotizo"
@@ -36,10 +41,42 @@ constructor(
 
     override fun destroyWhenEmpty(): Boolean = true
 
+    override fun recordsKillTime(player: Player): Boolean = false
+
     override fun ScriptContext.configure() {
-        onEnterObject { mes("Use a dark totem on the altar to enter Skotizo's lair.") }
+        onEnterObject { catacombsAltarTeleport() }
         onExitObject { defaultLeaveFlow() }
         onOpLocU(CATACOMBS_ALTAR, DARK_TOTEM) { enterLair(it.loc) }
+    }
+
+    private suspend fun ProtectedAccess.catacombsAltarTeleport() {
+        if (inv.count(ANCIENT_SHARD) < 1) {
+            mes(NO_SHARD)
+            return
+        }
+        val choice =
+            choice4(
+                "Demons' Run",
+                0,
+                "Dragons' Den",
+                1,
+                "Reeking Cove",
+                2,
+                "The Shallows",
+                3,
+                title = TELEPORT_TITLE,
+            )
+        val destination = TELEPORT_DESTINATIONS[choice] ?: return
+        with(teleports) {
+            cast(TeleportType.Standard, destination) {
+                if (inv.count(ANCIENT_SHARD) < 1) {
+                    mes(NO_SHARD)
+                    false
+                } else {
+                    !invDel(inv, ANCIENT_SHARD, 1).failure
+                }
+            }
+        }
     }
 
     private suspend fun ProtectedAccess.enterLair(altar: BoundLocInfo) {
@@ -47,7 +84,7 @@ constructor(
             mes("You are already in an instance.")
             return
         }
-        if (invDel(inv, DARK_TOTEM, 1).failure) {
+        if (inv.count(DARK_TOTEM) < 1) {
             mes("You need a dark totem to enter.")
             return
         }
@@ -65,6 +102,10 @@ constructor(
         val destination = manager.resolveCoord(session, entry)
         if (destination == null) {
             mes("The lair is not available.")
+            return
+        }
+        if (invDel(inv, DARK_TOTEM, 1).failure) {
+            mes("You need a dark totem to enter.")
             return
         }
         deps.worldRepo.locAnim(altar, ALTAR_ACTIVATE_ANIM)
@@ -85,6 +126,8 @@ constructor(
             defaultLeaveFlow()
             return
         }
+        boss.facePlayer(player)
+        boss.vars["varn.skip_killcount"] = 1
         val altars =
             ALTAR_TILES.mapIndexed { index, tile ->
                 val direction = ALTAR_DIRECTIONS[index]
@@ -111,9 +154,16 @@ constructor(
         delay(1)
         fadeOverlay(0, 0, 0, 255, FADE_DURATION)
         closeFadeOverlay(cycles = FADE_CLOSE_CYCLES)
-        player.midiSong(MUSIC, fadeOutDelay = 0, fadeOutSpeed = 60, fadeInDelay = 60, fadeInSpeed = 0)
+        val music =
+            MusicRow.all().firstOrNull { it.displayname.equals(MUSIC_NAME, ignoreCase = true) }
+        if (music != null) {
+            musicPlay(music)
+        } else {
+            player.midiSong(MUSIC, fadeOutDelay = 0, fadeOutSpeed = 60, fadeInDelay = 60, fadeInSpeed = 0)
+        }
         delay(2)
         arena.updateHudFor(boss, player)
+        arena.startBossCombat(arena.stateOf(boss) ?: return, player)
     }
 
     private fun spawn(
@@ -127,8 +177,10 @@ constructor(
         val npcType = ServerCacheManager.getNpc(type.asRSCM(RSCMType.NPC)) ?: return null
         val npc = Npc(npcType, resolved)
         npc.respawnDir = facing
-        npc.respawns = false
+        npc.mode = NpcMode.None
+        npc.movementLocked = true
         deps.npcRepo.add(npc, Int.MAX_VALUE)
+        npc.respawns = false
         if (!manager.registerSessionNpc(player, npc)) manager.attachNpc(session.id, npc)
         return npc
     }
@@ -152,6 +204,7 @@ constructor(
     private companion object {
         const val CATACOMBS_ALTAR = "loc.cata_altar"
         const val DARK_TOTEM = "obj.cata_totem"
+        const val ANCIENT_SHARD = "obj.cata_shard"
         const val BOSS_NPC = "npc.cata_boss"
         const val CLOSED_ALTAR_LOC = "loc.cata_boss_altar_closed"
         const val OPEN_ALTAR_LOC = "loc.cata_boss_altar_open"
@@ -160,9 +213,21 @@ constructor(
         const val ALTAR_ACTIVATE_ANIM = "seq.atar_spawn_and_die"
         const val TELEPORT_SOUND = "synth.teleport_all"
         const val MUSIC = "midi.darkly_altared"
+        const val MUSIC_NAME = "Darkly Altared"
+        const val TELEPORT_TITLE = "Where do you want to go? (1 shard)"
+        const val NO_SHARD =
+            "You need at least 1 ancient shard to use the altar's teleportation powers."
         const val TELEPORT_SOUND_RADIUS = 10
-        const val FADE_DURATION = 80
+        const val FADE_DURATION = 50
         const val FADE_CLOSE_CYCLES = 2
+
+        val TELEPORT_DESTINATIONS =
+            arrayOf(
+                CoordGrid(1719, 10069, 0),
+                CoordGrid(1627, 10087, 0),
+                CoordGrid(1603, 10008, 0),
+                CoordGrid(1697, 9997, 0),
+            )
 
         const val ARENA_REGION = 9048
 
@@ -182,10 +247,10 @@ constructor(
 
         val ALTAR_TILES =
             listOf(
-                CoordGrid(2270, 5677, 0),
-                CoordGrid(2287, 5664, 0),
-                CoordGrid(2272, 5650, 0),
-                CoordGrid(2257, 5664, 0),
+                CoordGrid(2270, 5678, 0),
+                CoordGrid(2288, 5664, 0),
+                CoordGrid(2272, 5649, 0),
+                CoordGrid(2256, 5664, 0),
             )
 
         val ALTAR_DIRECTIONS =
