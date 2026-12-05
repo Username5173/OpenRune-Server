@@ -347,7 +347,12 @@ constructor(
         var spawned = 0
         repeat(MINION_COUNT) {
             val tile =
-                randomArenaTile(session, near = playerSource, radius = MINION_SPAWN_RADIUS)
+                randomArenaTile(
+                    session,
+                    near = playerSource,
+                    radius = MINION_SPAWN_RADIUS,
+                    avoid = player.coords,
+                )
                     ?: return@repeat
             if (spawnAdd(state, session, "npc.cata_boss_minion", tile, player) == null) return@repeat
             deps.worldRepo.soundArea(
@@ -367,7 +372,7 @@ constructor(
     private fun spawnAnkou(state: ArenaState, player: Player) {
         if (state.destroyed || state.deathHandled || state.ankouAlive) return
         val session = manager.sessionForId(state.sessionId) ?: return
-        val tile = randomArenaTile(session) ?: return
+        val tile = randomArenaTile(session, avoid = player.coords) ?: return
         val wander = playerAttackingAltar(state, player) || isOppositeSide(session, state, player, tile)
         val ankou =
             spawnAdd(
@@ -457,21 +462,36 @@ constructor(
         session: InstanceSession,
         near: CoordGrid? = null,
         radius: Int = 0,
+        avoid: CoordGrid? = null,
     ): CoordGrid? {
         val minX = near?.let { maxOf(ARENA_MIN_X, it.x - radius) } ?: ARENA_MIN_X
         val maxX = near?.let { minOf(ARENA_MAX_X, it.x + radius) } ?: ARENA_MAX_X
         val minZ = near?.let { maxOf(ARENA_MIN_Z, it.z - radius) } ?: ARENA_MIN_Z
         val maxZ = near?.let { minOf(ARENA_MAX_Z, it.z + radius) } ?: ARENA_MAX_Z
+        val state = states[session.id]
         repeat(RANDOM_TILE_ATTEMPTS) {
             val x = deps.random.of(minX, maxX)
             val z = deps.random.of(minZ, maxZ)
             val tile = CoordGrid(x, z, 0)
             val resolved = manager.resolveCoord(session, tile) ?: return@repeat
             if (manager.isWalkBlocked(session, resolved)) return@repeat
+            if (resolved == avoid) return@repeat
+            if (isOccupiedByNpc(state, resolved)) return@repeat
             return tile
         }
         return null
     }
+
+    private fun isOccupiedByNpc(state: ArenaState?, tile: CoordGrid): Boolean {
+        if (state == null) return false
+        return state.boss.occupies(tile) ||
+            state.altars.any { it.npc.occupies(tile) } ||
+            state.ownedNpcs.any { it.occupies(tile) }
+    }
+
+    private fun Npc.occupies(tile: CoordGrid): Boolean =
+        tile.x in coords.x until coords.x + size &&
+            tile.z in coords.z until coords.z + size
 
     private fun sourceCoord(session: InstanceSession, dest: CoordGrid): CoordGrid {
         val source = CoordGrid(ARENA_MIN_X, ARENA_MIN_Z, 0)
