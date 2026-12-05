@@ -1,7 +1,11 @@
 package org.rsmod.content.quest.area.alkharid.templeoftheeye
 
 import dev.openrune.types.MesAnimType
+import dev.openrune.types.NpcMode
 import org.rsmod.api.player.dialogue.Dialogue
+import org.rsmod.api.player.midiSong
+import org.rsmod.api.player.output.CamShakeAxis
+import org.rsmod.api.player.output.Camera
 import org.rsmod.api.player.output.ClientScripts
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.forcedWalk
@@ -11,6 +15,7 @@ import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.content.quest.area.misthalin.SceneCamera
 import org.rsmod.content.quest.area.misthalin.beginScene
 import org.rsmod.game.entity.Npc
+import org.rsmod.game.entity.Player
 import org.rsmod.game.map.Direction
 import org.rsmod.map.CoordGrid
 
@@ -39,6 +44,7 @@ private val TOWER_CAMERA =
     )
 
 private val TEMPLE_ARRIVAL = CoordGrid(2400, 5630, 0)
+private val TEMPLE_ARRIVAL_STAGE = CoordGrid(2399, 5651, 0)
 private val TEMPLE_ARRIVAL_END = CoordGrid(2400, 5637, 0)
 private val TEMPLE_ARRIVAL_PERSTEN = CoordGrid(2398, 5630, 0)
 private val TEMPLE_ARRIVAL_FELIX = CoordGrid(2399, 5630, 0)
@@ -106,6 +112,7 @@ private class TowerSceneActors(
 ) {
     val sedridor: Npc get() = actor("npc.tote_sedridor_cutscene")
     val persten: Npc get() = actor("npc.tote_persten_cutscene")
+    val traiborn: Npc get() = actor("npc.tote_traiborn_cutscene")
     val tamara: Npc get() = actor("npc.tote_tamara_cutscene")
     val felix: Npc get() = actor("npc.tote_felix_cutscene")
     val cordelia: Npc get() = actor("npc.tote_cordelia_cutscene")
@@ -132,17 +139,19 @@ internal suspend fun Dialogue.incantationCutscene(quest: TempleOfTheEye) {
     access.ifCloseChat()
     val session = quest.openScene(access)
     val scene = SceneMap(session)
+    quest.setSceneExit(player, TOWER_PLAYER)
     session?.useWindow(TempleOfTheEyeScene.TOWER, reload = true)
     lateinit var actors: TowerSceneActors
     access.beginScene(
         vantage = scene[TOWER_PLAYER],
         faceAt = scene[TOWER_PORTAL],
         camera = scene.camera(TOWER_CAMERA),
-        underFade = { actors = quest.spawnTowerScene(scene) },
+        underFade = { actors = quest.spawnTowerScene(player, scene) },
         setup = {
-            midiSong("midi.vision")
+            player.midiSong("midi.vision", fadeOutSpeed = 60, fadeInDelay = 60)
             setMusicTrack("Vision")
             ClientScripts.highlightingOff(player)
+            runClientScript(5224, player.combatLevel)
         },
     )
     scenePersten(happy, "Everyone ready?")
@@ -155,10 +164,11 @@ internal suspend fun Dialogue.incantationCutscene(quest: TempleOfTheEye) {
         npc.say(CASTING_WORDS)
     }
     access.soundSynth("synth.tele_other_cast")
-    access.delay(5)
+    access.delay(2)
     quest.openTowerPortal { scene[it] }
     access.soundSynth("synth.teleportblock_impact")
     access.screenFlash(25)
+    access.delay(1)
     sceneTamara(567, "It worked!")
     sceneCordelia(happy, "Well what are we waiting for? Let's go in!")
     sceneSedridor(
@@ -171,17 +181,22 @@ internal suspend fun Dialogue.incantationCutscene(quest: TempleOfTheEye) {
         "I have given Persten and ${player.displayName} permission to go through. Until we know " +
             "it's safe, no one else may enter.",
     )
+    actors.cordelia.faceSquare(actors.sedridor.coords)
     sceneCordelia(614, "You can't be serious!")
+    actors.tamara.faceSquare(actors.sedridor.coords)
+    actors.felix.faceSquare(actors.sedridor.coords)
     sceneTamara(
         611,
         "Please let us help! We've all worked so hard for an opportunity like this!",
     )
+    actors.persten.faceSquare(actors.sedridor.coords)
     sceneFelix(567, "And we have Persten to look after us!")
     sceneSedridor(
         590,
         "No. You are only apprentices. You were here to help with the incantation, and you've " +
             "done that now. You should go back to your studies.",
     )
+    actors.traiborn.faceSquare(actors.sedridor.coords)
     sceneTraiborn(
         happy,
         "Come now, Sedridor. The young thingummywuts have proven themselves to be more than " +
@@ -189,11 +204,15 @@ internal suspend fun Dialogue.incantationCutscene(quest: TempleOfTheEye) {
     )
     scenePersten(happy, "It's going to be quite something! You really should let them help!")
     sceneSedridor(614, "Quiet, Persten!")
+    actors.sedridor.faceSquare(actors.traiborn.coords)
     sceneSedridor(
         556,
         "Let it be known that I consider this a bad idea. That said, they are your apprentices, " +
             "Traiborn. If they have your permission, I won't stop them.",
     )
+    for (npc in actors.sceneNpcs) {
+        npc.faceSquare(scene[TOWER_PORTAL])
+    }
     scenePersten(happy, "Alright! Ready to make history?")
     sceneTamara(happy, "Let's go!")
     quest.setStage(access, TempleOfTheEye.Stage.TempleCutscene)
@@ -207,15 +226,27 @@ private suspend fun Dialogue.templeArrival(
     session: SceneSession?,
 ) {
     access.ifCloseChat()
-    session?.useWindow(TempleOfTheEyeScene.ARRIVAL, reload = true)
+    quest.setSceneExit(player, TOWER_PLAYER)
     access.fadeToBlack()
+    session?.useWindow(TempleOfTheEyeScene.ARRIVAL, reload = true)
+    quest.openRiftEntry { scene[it] }
     quest.restoreTowerScene(actors)
-    access.midiSong("midi.temple_of_the_eye")
+    access.telejump(scene[TEMPLE_ARRIVAL_STAGE])
+    access.rebuildAppearance()
+    access.resetAnim()
+    access.runClientScript(5224, player.combatLevel)
+    access.runClientScript(3145, 0)
+    access.openTopLevelTabs()
+    access.minimapHideMap()
+    access.delay(2)
+    player.midiSong("midi.temple_of_the_eye", fadeOutSpeed = 60, fadeInDelay = 60)
     access.setMusicTrack("Temple of the Eye")
+    access.delay(1)
     access.telejump(scene[TEMPLE_ARRIVAL])
     access.rebuildAppearance()
     access.resetAnim()
     access.faceSquare(scene[CoordGrid(2400, 5638, 0)])
+    access.delay(2)
     access.camMoveToV3(
         scene[CoordGrid(2399, 5636, 0)],
         height = 550,
@@ -240,37 +271,96 @@ private suspend fun Dialogue.templeArrival(
         rate = 1,
         rate2 = 0,
     )
-    quest.clearTempleActors()
-    access.fadeFromBlack(duration = 80)
+    quest.clearTrackedSceneActors(player)
+    access.delay(1)
+    access.fadeOverlay(0, 0, 0, 255, 80)
+    access.delay(1)
     access.screenFlash(100)
-    access.delay(10)
+    access.delay(8)
     val party = TempleParty()
     party.persten =
-        quest.spawnArrivalNpc("npc.tote_persten_cutscene", scene[TEMPLE_ARRIVAL_PERSTEN])
-    access.delay(4)
+        quest.spawnArrivalNpc(player, "npc.tote_persten_cutscene", scene[TEMPLE_ARRIVAL_PERSTEN])
+    party.persten.spotanim("spotanim.tote_teleport")
+    access.soundSynth("synth.quick_teleport")
+    access.delay(1)
+    access.spotanim("spotanim.tote_teleport")
+    access.soundSynth("synth.quick_teleport")
+    access.delay(3)
     party.persten.walkScene(scene[CoordGrid(2398, 5637, 0)])
     access.delay(2)
-    access.forcedWalk(scene[TEMPLE_ARRIVAL_END], crossTiles = 8)
-    access.delay(2)
-    val felix =
-        quest.spawnArrivalNpc("npc.tote_felix_cutscene", scene[TEMPLE_ARRIVAL_FELIX])
-    party.felix = felix
-    felix.walkScene(scene[CoordGrid(2399, 5637, 0)])
-    val cordelia =
-        quest.spawnArrivalNpc("npc.tote_cordelia_cutscene", scene[TEMPLE_ARRIVAL_CORDELIA])
-    party.cordelia = cordelia
-    cordelia.walkScene(scene[CoordGrid(2400, 5637, 0)])
-    access.delay(2)
-    val tamara =
-        quest.spawnArrivalNpc("npc.tote_tamara_cutscene", scene[TEMPLE_ARRIVAL_TAMARA])
-    party.tamara = tamara
-    tamara.walkScene(scene[CoordGrid(2398, 5637, 0)])
-    access.delay(7)
+    access.forcedWalk(scene[TEMPLE_ARRIVAL_END], crossTiles = 8) { elapsed ->
+        when (elapsed) {
+            2 -> {
+                val felix =
+                    quest.spawnArrivalNpc(
+                        player,
+                        "npc.tote_felix_cutscene",
+                        scene[TEMPLE_ARRIVAL_FELIX],
+                    )
+                party.felix = felix
+                felix.spotanim("spotanim.tote_teleport")
+                felix.walkScene(scene[CoordGrid(2399, 5637, 0)])
+                val cordelia =
+                    quest.spawnArrivalNpc(
+                        player,
+                        "npc.tote_cordelia_cutscene",
+                        scene[TEMPLE_ARRIVAL_CORDELIA],
+                    )
+                party.cordelia = cordelia
+                cordelia.spotanim("spotanim.tote_teleport")
+                cordelia.walkScene(scene[CoordGrid(2400, 5637, 0)])
+            }
+            4 -> {
+                val tamara =
+                    quest.spawnArrivalNpc(
+                        player,
+                        "npc.tote_tamara_cutscene",
+                        scene[TEMPLE_ARRIVAL_TAMARA],
+                    )
+                party.tamara = tamara
+                tamara.spotanim("spotanim.tote_teleport")
+                tamara.walkScene(scene[CoordGrid(2398, 5637, 0)])
+            }
+        }
+    }
+    access.delay(4)
+    for (npc in listOfNotNull(party.persten, party.felix, party.cordelia, party.tamara)) {
+        npc.movementLocked = true
+    }
     access.screenFlash(75)
+    access.runClientScript(4716, 100, access.mapClock)
     access.delay(1)
     scenePersten(575, "Well this is... unexpected.")
     sceneCordelia(575, "Where are we?")
     sceneFelix(575, "Are we... underwater?")
+    access.camMoveToV3(
+        scene[CoordGrid(2399, 5645, 0)],
+        height = 550,
+        rate = 2,
+        rate2 = 0,
+    )
+    access.camLookAtV3(
+        scene[CoordGrid(2399, 5668, 0)],
+        height = 300,
+        rate = 2,
+        rate2 = 0,
+    )
+    access.delay(3)
+    access.camMoveToV3(
+        scene[CoordGrid(2399, 5645, 0)],
+        height = 1100,
+        rate = 2,
+        rate2 = 0,
+    )
+    access.camLookAtV3(
+        scene[CoordGrid(2399, 5668, 0)],
+        height = 100,
+        rate = 2,
+        rate2 = 0,
+    )
+    access.delay(17)
+    access.screenFlash(50)
+    access.delay(4)
     sceneTamara(567, "Let me cast a locator spell!")
     access.camMoveToV3(
         scene[CoordGrid(2391, 5641, 0)],
@@ -284,37 +374,34 @@ private suspend fun Dialogue.templeArrival(
         rate = 232,
         rate2 = 100,
     )
-    tamara.anim("seq.human_castsuperheatitem")
-    tamara.spotanim("spotanim.tote_locate_cast", height = 92)
+    party.tamara?.anim("seq.human_castsuperheatitem")
+    party.tamara?.spotanim("spotanim.tote_locate_cast", height = 92)
     access.soundSynth("synth.teleportblock_cast", delay = 25)
     access.delay(4)
-    access.camMoveToV3(
-        scene[CoordGrid(2399, 5645, 0)],
-        height = 1100,
-        rate = 2,
-        rate2 = 0,
-    )
-    access.camLookAtV3(
-        scene[CoordGrid(2399, 5668, 0)],
-        height = 100,
-        rate = 2,
-        rate2 = 0,
-    )
     sceneTamara(568, "It seems we're deep below the sea, just south of Morytania!")
     scenePersten(567, "Fascinating...")
     scenePersten(567, "Come, let's look around.")
+    party.persten.walkScene(scene[CoordGrid(2398, 5640, 0)])
+    access.delay(1)
     quest.setStage(access, TempleOfTheEye.Stage.Temple)
-    for (npc in listOfNotNull(party.persten, party.felix, party.cordelia, party.tamara)) {
-        quest.removeSceneNpc(npc)
-    }
-    quest.closeScene(access, session)
+    quest.clearTrackedSceneActors(player)
+    quest.setSceneExit(player, TEMPLE_TOWER_ARRIVAL)
     access.fadeToBlack()
-    access.telejump(TEMPLE_TOWER_ARRIVAL)
+    session?.useWindow(TempleOfTheEyeScene.TEMPLE, reload = true)
+    quest.openTempleBounds { scene[it] }
+    quest.openRiftEntry { scene[it] }
+    quest.refreshTempleActors(player, scene::get, track = true)
+    access.runClientScript(3145, 0)
+    access.openTopLevelTabs()
+    player.midiSong("midi.temple_of_the_eye", fadeOutSpeed = 60, fadeInDelay = 60)
+    access.setMusicTrack("Temple of the Eye")
+    access.runClientScript(5224, player.combatLevel)
+    access.delay(2)
+    access.telejump(scene[TEMPLE_TOWER_ARRIVAL])
     access.rebuildAppearance()
     access.resetAnim()
-    quest.clearTempleActors()
-    quest.openTempleBounds()
-    quest.refreshTempleActors(player)
+    access.faceSquare(scene[CoordGrid(2399, 5640, 0)])
+    access.delay(1)
     access.restoreCutsceneView(fadeOut = false)
 }
 
@@ -332,8 +419,10 @@ internal suspend fun Dialogue.templeVision(quest: TempleOfTheEye) {
     scenePerstenTemple(568, "Take a closer look! Maybe you'll feel the energy as well!")
     mesbox("You look at the markings...")
     access.ifCloseChat()
+    quest.clearTrackedSceneActors(player)
     val session = quest.openScene(access)
     val scene = SceneMap(session)
+    quest.setSceneExit(player, TEMPLE_PERSTEN.translateX(-1))
     session?.useWindow(TempleOfTheEyeScene.VISION, reload = true)
     access.beginScene(
         vantage = scene[TEMPLE_VISION],
@@ -343,12 +432,19 @@ internal suspend fun Dialogue.templeVision(quest: TempleOfTheEye) {
         fadeInColour = 5461,
         fadeInTransparency = 170,
         setup = {
-            midiSong("midi.vision")
-            setMusicTrack("Vision")
+            player.midiSong("midi.silence", fadeOutSpeed = 50)
+            setMusicTrack(" ")
             ClientScripts.highlightingOff(player)
+            runClientScript(5224, player.combatLevel)
         },
     )
     access.delay(2)
+    access.camMoveToV3(
+        scene[VISION_TRACK_CAMERA.eye],
+        height = VISION_TRACK_CAMERA.eyeHeight,
+        rate = VISION_TRACK_CAMERA.rate,
+        rate2 = VISION_TRACK_CAMERA.rate2,
+    )
     access.camLookAtV3(
         scene[VISION_TRACK_CAMERA.lookAt],
         height = VISION_TRACK_CAMERA.lookAtHeight,
@@ -383,38 +479,41 @@ internal suspend fun Dialogue.templeVision(quest: TempleOfTheEye) {
     zachariah(588, "Good. Saradomin be with you, sister.")
     scenePlayer(shocked, "What the...")
     access.fadeToBlack()
-    quest.closeScene(access, session)
-    access.telejump(TEMPLE_PERSTEN.translateX(-1))
+    session?.useWindow(TempleOfTheEyeScene.VISION, "basement", reload = false)
+    quest.clearTrackedSceneActors(player)
+    quest.setSceneExit(player, TEMPLE_PERSTEN.translateX(-1))
+    access.telejump(scene[TEMPLE_PERSTEN.translateX(-1)])
     access.rebuildAppearance()
     access.resetAnim()
-    quest.clearTempleActors()
-    quest.openRiftEntry()
+    quest.openTempleBounds { scene[it] }
+    quest.openRiftEntry { scene[it] }
     val persten = quest.spawnSceneNpc(
+        player,
         "npc.tote_persten_cutscene",
-        TEMPLE_PERSTEN,
-        TEMPLE_PERSTEN.translateX(-1),
+        scene[TEMPLE_PERSTEN],
+        face = scene[TEMPLE_PERSTEN.translateX(-1)],
     )
     access.camMoveToV3(
-        VISION_RETURN_CAMERA.eye,
+        scene[VISION_RETURN_CAMERA.eye],
         height = VISION_RETURN_CAMERA.eyeHeight,
         rate = VISION_RETURN_CAMERA.rate,
         rate2 = VISION_RETURN_CAMERA.rate2,
     )
     access.camLookAtV3(
-        VISION_RETURN_CAMERA.lookAt,
+        scene[VISION_RETURN_CAMERA.lookAt],
         height = VISION_RETURN_CAMERA.lookAtHeight,
         rate = VISION_RETURN_CAMERA.rate,
         rate2 = VISION_RETURN_CAMERA.rate2,
     )
-    access.faceSquare(TEMPLE_PERSTEN)
-    access.midiSong("midi.temple_of_the_eye")
+    access.faceSquare(scene[TEMPLE_PERSTEN])
+    player.midiSong("midi.temple_of_the_eye")
     access.setMusicTrack("Temple of the Eye")
     access.fadeFromBlack()
     scenePersten(575, "${player.displayName}?")
     scenePlayer(shocked, "Jas!")
     scenePersten(575, "What did you say?")
     scenePlayer(confused, "I... I don't know.")
-    access.screenFlash(75)
+    access.screenFlash(25)
     scenePersten(575, "Did you just say... 'Jas'?")
     scenePlayer(
         worried,
@@ -431,17 +530,23 @@ internal suspend fun Dialogue.templeVision(quest: TempleOfTheEye) {
 internal suspend fun Dialogue.riftCutscene(quest: TempleOfTheEye) {
     access.ifCloseChat()
     ClientScripts.highlightingOff(player)
-    access.fadeToBlack()
+    quest.setSceneExit(player, RIFT_PLAYER)
+    quest.clearTrackedSceneActors(player)
     val session = quest.openScene(access)
     val scene = SceneMap(session)
+    access.fadeToBlack()
     session?.useWindow(TempleOfTheEyeScene.RIFT, reload = true)
+    quest.openTempleBounds { scene[it] }
+    quest.openRiftEntry { scene[it] }
+    access.runClientScript(3145, 0)
+    access.openTopLevelTabs()
+    access.minimapHideMap()
+    val party = quest.spawnRiftParty(player, scene)
+    access.delay(1)
     access.telejump(scene[RIFT_PLAYER])
     access.rebuildAppearance()
     access.resetAnim()
     access.faceSquare(scene[CoordGrid(2398, 5670, 0)])
-    quest.clearTempleActors()
-    quest.openRiftEntry { scene[it] }
-    val party = quest.spawnRiftParty(scene)
     val camera = scene.camera(RIFT_CAMERA)
     access.camMoveToV3(
         camera.eye,
@@ -456,7 +561,7 @@ internal suspend fun Dialogue.riftCutscene(quest: TempleOfTheEye) {
         rate2 = camera.rate2,
     )
     access.runClientScript(5224, player.combatLevel)
-    access.midiSong("midi.temple_of_the_eye")
+    player.midiSong("midi.temple_of_the_eye", fadeOutSpeed = 60, fadeInDelay = 60)
     access.setMusicTrack("Temple of the Eye")
     access.fadeFromBlack()
     access.faceSquare(scene[CoordGrid(2399, 5675, 0)])
@@ -546,13 +651,39 @@ internal suspend fun Dialogue.riftCutscene(quest: TempleOfTheEye) {
     access.soundSynth("synth.teleportblock_cast", delay = 25)
     access.delay(4)
     access.soundSynth("synth.contact_rumble_long")
-    for (coords in RIFT_RUMBLE_TILES) {
-        quest.spotanimAt("spotanim.castlewars_catapult_splash", scene[coords], delay = 20)
-    }
-    sceneTamara(596, "What's happening?")
-    access.screenFlash(100)
+    player.midiSong("midi.guardian_preparation", fadeOutSpeed = 60, fadeInDelay = 60)
+    access.setMusicTrack("The Guardians Prepare")
+    Camera.camShake(player, CamShakeAxis.LEFT_RIGHT, 5, 0, 0)
+    rumble(quest, scene, CoordGrid(2397, 5677), CoordGrid(2397, 5676), 17)
+    rumble(quest, scene, CoordGrid(2404, 5671), CoordGrid(2404, 5672), 33)
+    soundArea(quest, scene, CoordGrid(2398, 5673), 17)
+    soundArea(quest, scene, CoordGrid(2398, 5672), 33)
     access.delay(1)
+    Camera.camShake(player, CamShakeAxis.LEFT_RIGHT, 4, 0, 0)
+    rumble(quest, scene, CoordGrid(2398, 5673), CoordGrid(2399, 5673), 28)
+    rumble(quest, scene, CoordGrid(2393, 5672), CoordGrid(2394, 5673), 28)
+    rumble(quest, scene, CoordGrid(2407, 5675), CoordGrid(2406, 5676), 25)
+    soundArea(quest, scene, CoordGrid(2398, 5671), 28)
+    soundArea(quest, scene, CoordGrid(2398, 5671), 28)
+    soundArea(quest, scene, CoordGrid(2398, 5673), 25)
+    access.delay(1)
+    Camera.camShake(player, CamShakeAxis.LEFT_RIGHT, 3, 0, 0)
+    rumble(quest, scene, CoordGrid(2391, 5675), CoordGrid(2390, 5675), 21)
+    rumble(quest, scene, CoordGrid(2402, 5674), CoordGrid(2403, 5674), 23)
+    soundArea(quest, scene, CoordGrid(2398, 5671), 23)
+    soundArea(quest, scene, CoordGrid(2398, 5672), 21)
+    access.delay(1)
+    rumble(quest, scene, CoordGrid(2395, 5676), CoordGrid(2395, 5675), 19)
+    rumble(quest, scene, CoordGrid(2403, 5677), CoordGrid(2402, 5678), 18)
+    soundArea(quest, scene, CoordGrid(2398, 5672), 19)
+    soundArea(quest, scene, CoordGrid(2398, 5673), 18)
+    access.delay(1)
+    sceneTamara(596, "What's happening?")
+    access.delay(4)
+    access.screenFlash(75)
+    access.runClientScript(4716, 100, access.mapClock)
     scenePersten(568, "Don't worry! I'm sure everything is fine. Let me handle this.")
+    Camera.camShake(player, CamShakeAxis.LEFT_RIGHT, 2, 0, 0)
     access.camMoveToV3(
         scene[CoordGrid(2399, 5667, 0)],
         height = 470,
@@ -565,20 +696,26 @@ internal suspend fun Dialogue.riftCutscene(quest: TempleOfTheEye) {
         rate = 1,
         rate2 = 0,
     )
-    access.screenFlash(75)
+    access.delay(2)
+    Camera.camShake(player, CamShakeAxis.LEFT_RIGHT, 1, 0, 0)
+    access.screenFlash(100)
+    access.delay(2)
+    Camera.camShake(player, CamShakeAxis.LEFT_RIGHT, 0, 0, 0)
+    access.delay(2)
     access.camMoveToV3(
         scene[CoordGrid(2399, 5667, 0)],
         height = 710,
         rate = 3,
         rate2 = 0,
     )
+    access.delay(2)
     quest.openTempleRift { scene[it] }
     access.soundSynth("synth.portal_create")
-    access.midiSong("midi.guardian_preparation")
-    access.setMusicTrack("The Guardians Prepare")
-    access.screenFlash(75)
+    access.delay(2)
     scenePersten(567, "Huh... now that is a problem.")
+    access.delay(4)
     access.screenFlash(75)
+    access.runClientScript(4716, 100, access.mapClock)
     quest.moveSceneNpc(party.persten, scene[RIFT_PULLED])
     party.persten.anim("seq.tote_flyback")
     access.soundSynth("synth.fire_teleport")
@@ -586,7 +723,7 @@ internal suspend fun Dialogue.riftCutscene(quest: TempleOfTheEye) {
     sceneFelix(571, "Persten!")
     quest.removeSceneNpc(party.persten)
     access.screenFlash(50)
-    val monsters = quest.spawnRiftMonsters(access, scene)
+    val monsters = quest.spawnRiftMonsters(player, access, scene)
     access.delay(5)
     access.camMoveToV3(
         scene[CoordGrid(2399, 5667, 0)],
@@ -626,6 +763,7 @@ internal suspend fun Dialogue.riftCutscene(quest: TempleOfTheEye) {
     )
     val guardian =
         quest.spawnSceneNpc(
+            player,
             "npc.tote_great_guardian_noop",
             scene[RIFT_GUARDIAN],
             face = scene[CoordGrid(2399, 5680, 0)],
@@ -641,34 +779,35 @@ internal suspend fun Dialogue.riftCutscene(quest: TempleOfTheEye) {
             "the Abyss!",
     )
     quest.setStage(access, TempleOfTheEye.Stage.Tutorial)
-    for (npc in listOfNotNull(party.tamara, party.felix, party.cordelia, guardian)) {
-        quest.removeSceneNpc(npc)
-    }
-    quest.closeScene(access, session)
+    quest.clearTrackedSceneActors(player)
+    quest.setSceneExit(player, TUTORIAL_ARRIVAL)
     access.fadeToBlack()
-    access.telejump(TUTORIAL_ARRIVAL)
+    session?.useWindow(TempleOfTheEyeScene.TUTORIAL, reload = true)
+    quest.refreshTempleActors(player, scene::get, track = true)
+    access.delay(2)
+    access.telejump(scene[TUTORIAL_ARRIVAL])
     access.rebuildAppearance()
     access.resetAnim()
-    access.faceSquare(CoordGrid(2463, 5738, 0))
-    quest.clearTempleActors()
-    quest.refreshTempleActors(player)
-    quest.openTutorialRift()
-    access.midiSong("midi.guardians_of_the_rift")
+    access.faceSquare(scene[CoordGrid(2463, 5738, 0)])
+    quest.openTutorialRift { scene[it] }
+    player.midiSong("midi.guardians_of_the_rift")
     access.setMusicTrack("Guardians of the Rift")
+    access.runClientScript(5224, player.combatLevel)
+    access.delay(1)
     access.restoreCutsceneView(fadeOut = false)
     quest.tutorialStep.set(player, 1)
-    sceneTamara(
+    sceneTamaraTemple(
         572,
         "What do we do now? What if more of those creatures come through that rift?",
     )
-    sceneCordelia(
+    sceneCordeliaTemple(
         615,
         "Well don't think I'll be stopping them all again! I may be powerful, but that spell " +
             "still took a lot out of me.",
     )
     sceneGreatGuardianTemple(588, "Humans, use the cells. Protect me while I close the rift.")
-    sceneTamara(575, "Cells?")
-    sceneFelix(
+    sceneTamaraTemple(575, "Cells?")
+    sceneFelixTemple(
         572,
         "Tamara! ${player.displayName}! I think I've found something over here!",
     )
@@ -676,7 +815,13 @@ internal suspend fun Dialogue.riftCutscene(quest: TempleOfTheEye) {
     VarPlayerIntMapSetter.set(player, "varbit.current_hint_arrow", 7)
 }
 
-private fun TempleOfTheEye.spawnTowerScene(scene: SceneMap = SceneMap(null)): TowerSceneActors {
+private fun TempleOfTheEye.spawnTowerScene(
+    player: Player,
+    scene: SceneMap = SceneMap(null),
+): TowerSceneActors {
+    if (scene.session != null) {
+        openTowerSceneLocs { scene[it] }
+    }
     val baseNpcs = mutableListOf<Npc>()
     if (scene.session == null) {
         hideBaseNpc("npc.head_wizard", SEDRIDOR_SPAWN, HIDDEN_SEDRIDOR)?.let(baseNpcs::add)
@@ -688,31 +833,37 @@ private fun TempleOfTheEye.spawnTowerScene(scene: SceneMap = SceneMap(null)): To
     val sceneNpcs =
         listOf(
             spawnSceneNpc(
+                player,
                 "npc.tote_sedridor_cutscene",
                 scene[TOWER_SEDRIDOR],
                 scene[TOWER_PORTAL],
             ),
             spawnSceneNpc(
+                player,
                 "npc.tote_persten_cutscene",
                 scene[TOWER_PERSTEN],
                 scene[TOWER_PORTAL],
             ),
             spawnSceneNpc(
+                player,
                 "npc.tote_traiborn_cutscene",
                 scene[TOWER_TRAIBORN],
                 scene[TOWER_PORTAL],
             ),
             spawnSceneNpc(
+                player,
                 "npc.tote_tamara_cutscene",
                 scene[TOWER_TAMARA],
                 scene[TOWER_PORTAL],
             ),
             spawnSceneNpc(
+                player,
                 "npc.tote_felix_cutscene",
                 scene[TOWER_FELIX],
                 scene[TOWER_PORTAL],
             ),
             spawnSceneNpc(
+                player,
                 "npc.tote_cordelia_cutscene",
                 scene[TOWER_CORDELIA],
                 scene[TOWER_PORTAL],
@@ -723,6 +874,7 @@ private fun TempleOfTheEye.spawnTowerScene(scene: SceneMap = SceneMap(null)): To
 
 private fun TempleOfTheEye.hideBaseNpc(type: String, around: CoordGrid, hidden: CoordGrid): Npc? =
     findNpc(type, around)?.also {
+        it.mode = NpcMode.None
         it.movementLocked = true
         moveSceneNpc(it, hidden)
     }
@@ -732,22 +884,32 @@ private fun TempleOfTheEye.restoreTowerScene(actors: TowerSceneActors) {
         removeSceneNpc(npc)
     }
     for (npc in actors.baseNpcs) {
+        npc.mode = null
         npc.movementLocked = false
         moveSceneNpc(npc, npc.spawnCoords)
     }
 }
 
-private fun TempleOfTheEye.spawnArrivalNpc(type: String, coords: CoordGrid): Npc =
+private fun TempleOfTheEye.spawnArrivalNpc(
+    player: Player,
+    type: String,
+    coords: CoordGrid,
+): Npc =
     spawnSceneNpc(
+        player,
         type,
         coords,
         face = CoordGrid(coords.x, coords.z + 1, coords.level),
         spawnDirection = Direction.North,
     )
 
-private fun TempleOfTheEye.spawnRiftParty(scene: SceneMap = SceneMap(null)): RiftParty {
+private fun TempleOfTheEye.spawnRiftParty(
+    player: Player,
+    scene: SceneMap = SceneMap(null),
+): RiftParty {
     val persten =
         spawnSceneNpc(
+            player,
             "npc.tote_persten_cutscene",
             scene[RIFT_PERSTEN],
             face = scene[CoordGrid(2399, 5668, 0)],
@@ -755,6 +917,7 @@ private fun TempleOfTheEye.spawnRiftParty(scene: SceneMap = SceneMap(null)): Rif
         )
     val tamara =
         spawnSceneNpc(
+            player,
             "npc.tote_tamara_cutscene",
             scene[RIFT_TAMARA],
             face = scene[CoordGrid(2399, 5672, 0)],
@@ -762,6 +925,7 @@ private fun TempleOfTheEye.spawnRiftParty(scene: SceneMap = SceneMap(null)): Rif
         )
     val felix =
         spawnSceneNpc(
+            player,
             "npc.tote_felix_cutscene",
             scene[RIFT_FELIX],
             face = scene[CoordGrid(2399, 5672, 0)],
@@ -769,6 +933,7 @@ private fun TempleOfTheEye.spawnRiftParty(scene: SceneMap = SceneMap(null)): Rif
         )
     val cordelia =
         spawnSceneNpc(
+            player,
             "npc.tote_cordelia_cutscene",
             scene[RIFT_CORDELIA],
             face = scene[CoordGrid(2399, 5672, 0)],
@@ -778,6 +943,7 @@ private fun TempleOfTheEye.spawnRiftParty(scene: SceneMap = SceneMap(null)): Rif
 }
 
 private suspend fun TempleOfTheEye.spawnRiftMonsters(
+    player: Player,
     access: ProtectedAccess,
     scene: SceneMap = SceneMap(null),
 ): List<Npc> {
@@ -786,6 +952,7 @@ private suspend fun TempleOfTheEye.spawnRiftMonsters(
         for ((type, x) in spawns) {
             val npc =
                 spawnSceneNpc(
+                    player,
                     type,
                     scene[CoordGrid(x, 5685, 0)],
                     face = scene[CoordGrid(x, 5680, 0)],
@@ -865,7 +1032,7 @@ private class SceneMap(val session: SceneSession?) {
 
 private fun Npc.walkScene(dest: CoordGrid) {
     movementLocked = false
-    walk(dest)
+    walk(dest) { movementLocked = true }
 }
 
 private suspend fun Dialogue.sceneSedridor(anim: MesAnimType, text: String) =
@@ -904,6 +1071,15 @@ private suspend fun Dialogue.sceneCordelia(anim: MesAnimType, text: String) =
 private suspend fun Dialogue.sceneCordelia(anim: Int, text: String) =
     chatNpcSpecificAnim("Apprentice Cordelia", "npc.tote_cordelia_cutscene", anim, text)
 
+private suspend fun Dialogue.sceneTamaraTemple(anim: Int, text: String) =
+    chatNpcSpecificAnim("Apprentice Tamara", "npc.tote_tamara_temple", anim, text)
+
+private suspend fun Dialogue.sceneFelixTemple(anim: Int, text: String) =
+    chatNpcSpecificAnim("Apprentice Felix", "npc.tote_felix_temple", anim, text)
+
+private suspend fun Dialogue.sceneCordeliaTemple(anim: Int, text: String) =
+    chatNpcSpecificAnim("Apprentice Cordelia", "npc.tote_cordelia_temple", anim, text)
+
 private suspend fun Dialogue.sceneGreatGuardian(anim: MesAnimType, text: String) =
     chatNpcSpecific("The Great Guardian", "npc.tote_great_guardian_noop", anim, text)
 
@@ -936,21 +1112,31 @@ private suspend fun Dialogue.aliya(anim: MesAnimType, text: String) =
 private suspend fun Dialogue.aliya(anim: Int, text: String) =
     chatNpcSpecificAnim("Aliya", "npc.tote_voice_2", anim, text)
 
+private fun rumble(
+    quest: TempleOfTheEye,
+    scene: SceneMap,
+    target: CoordGrid,
+    source: CoordGrid,
+    delay: Int,
+) {
+    quest.spotanimAt("spotanim.castlewars_catapult_splash", scene[target], delay = delay)
+    quest.mapProjAnim(
+        "spotanim.motherlode_rockfall",
+        scene[source],
+        scene[target],
+        startTime = 10,
+        endTime = delay,
+        startHeight = 225,
+        endHeight = 6,
+    )
+}
+
+private fun soundArea(quest: TempleOfTheEye, scene: SceneMap, coords: CoordGrid, delay: Int) {
+    quest.soundArea(scene[coords], "synth.chinchompa_explode", delay = delay, radius = 10)
+}
+
 private val SEDRIDOR_SPAWN = CoordGrid(3103, 9571, 0)
 private val PERSTEN_SPAWN = CoordGrid(3105, 9570, 0)
-private val RIFT_RUMBLE_TILES =
-    listOf(
-        CoordGrid(2397, 5677, 0),
-        CoordGrid(2404, 5671, 0),
-        CoordGrid(2398, 5673, 0),
-        CoordGrid(2393, 5672, 0),
-        CoordGrid(2407, 5675, 0),
-        CoordGrid(2391, 5675, 0),
-        CoordGrid(2402, 5674, 0),
-        CoordGrid(2395, 5676, 0),
-        CoordGrid(2403, 5677, 0),
-    )
-
 private const val CASTING_WORDS = "Saris! Val! Curak! Belito!"
 private const val WALKER = "npc.tote_abyssal_walker_cutscene"
 private const val PYRAMID = "npc.tote_abyssal_pyramid_cutscene"

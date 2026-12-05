@@ -30,8 +30,17 @@ class TempleOfTheEyeSceneTest {
         assertSourcePresent(TempleOfTheEyeScene.ARRIVAL, 2399, 5637)
         assertSourcePresent(TempleOfTheEyeScene.TEMPLE, 2399, 5639)
         assertSourcePresent(TempleOfTheEyeScene.VISION, 2400, 5738)
+        assertSourcePresent(TempleOfTheEyeScene.VISION, 2399, 5667)
         assertSourcePresent(TempleOfTheEyeScene.RIFT, 2399, 5687)
         assertSourcePresent(TempleOfTheEyeScene.TUTORIAL, 2463, 5733)
+    }
+
+    @Test
+    fun `vision window keeps both destination levels`() {
+        val zones = TempleOfTheEyeScene.VISION.zones()
+        assertEquals(234, zones.size)
+        assertEquals(117, zones.keys.count { it.level == 0 })
+        assertEquals(117, zones.keys.count { it.level == 1 })
     }
 
     private fun assertSourcePresent(window: SceneWindow, x: Int, z: Int) {

@@ -154,6 +154,13 @@ public object Cinematic {
 
     public fun openTopLevelTabs(player: Player, eventBus: EventBus) {
         player.ifOpenSub(
+            "interface.orbs",
+            "component.toplevel_osrs_stretch:orbs",
+            IfSubType.Overlay,
+            eventBus,
+        )
+
+        player.ifOpenSub(
             "interface.xp_drops",
             "component.toplevel_osrs_stretch:xp_drops",
             IfSubType.Overlay,

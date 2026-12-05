@@ -74,7 +74,9 @@ class RspCycle(
 
     override fun update(player: Player) {
         avatar.updateMovement(player)
-        player.rebuildArea()
+        if (!player.loggingOut) {
+            player.rebuildArea()
+        }
         avatar.updateExtendedInfo(player)
     }
 

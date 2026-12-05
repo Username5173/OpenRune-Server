@@ -22,6 +22,7 @@ public data class SceneBlock(
     public val destZ: Int,
     public val rotation: Int,
     public val level: Int = 0,
+    public val destLevel: Int = level,
 )
 
 public data class SceneCell(public val x: Int, public val z: Int, public val level: Int = 0)
@@ -66,7 +67,11 @@ public class SceneWindow(
                 "Scene block rotation must be within range [0..3]. (name=$name, block=$block)"
             }
             require(block.level in 0..3) {
-                "Scene block level must be within range [0..3]. (name=$name, block=$block)"
+                "Scene block source level must be within range [0..3]. (name=$name, block=$block)"
+            }
+            require(block.destLevel in 0..3) {
+                "Scene block destination level must be within range [0..3]. " +
+                    "(name=$name, block=$block)"
             }
             for (x in 0 until block.zoneWidth) {
                 for (z in 0 until block.zoneLength) {
@@ -119,7 +124,7 @@ public class SceneWindow(
                             zoneWidth = block.zoneWidth,
                             zoneLength = block.zoneLength,
                         )
-                    val dest = SceneCell(block.destX + rx, block.destZ + rz, block.level)
+                    val dest = SceneCell(block.destX + rx, block.destZ + rz, block.destLevel)
                     val source =
                         ZoneKey(block.sourceX + x, block.sourceZ + z, block.level)
                     result[dest] = RegionZoneCopy(source, block.rotation, flag)
@@ -160,21 +165,43 @@ public class SceneWindow(
                 zoneWidth = BUILD_AREA_SIZE,
                 zoneLength = BUILD_AREA_SIZE,
             )
-        return region.southWest.translate(
-            view.transformOffsetX * 8 + translation.x,
-            view.transformOffsetZ * 8 + translation.z,
-        )
+        val destLevel = destLevelFor(source)
+        return region.southWest
+            .translate(
+                view.transformOffsetX * 8 + translation.x,
+                view.transformOffsetZ * 8 + translation.z,
+            )
+            .copy(level = destLevel)
+    }
+
+    internal fun destLevelFor(source: CoordGrid): Int {
+        val sourceZoneX = source.x shr 3
+        val sourceZoneZ = source.z shr 3
+        val block =
+            blocks.firstOrNull { block ->
+                source.level == block.level &&
+                    sourceZoneX in block.sourceX until block.sourceX + block.zoneWidth &&
+                    sourceZoneZ in block.sourceZ until block.sourceZ + block.zoneLength
+            }
+        return block?.destLevel ?: source.level
     }
 
     internal fun copyInto(template: RegionStaticTemplate) {
         for (block in blocks) {
-            template.copy(block.sourceX, block.sourceZ, block.level) {
-                regionZoneX = block.destX
-                regionZoneZ = block.destZ
-                zoneWidth = block.zoneWidth
-                zoneLength = block.zoneLength
-                rotation = block.rotation
-                flag = this@SceneWindow.flag
+            for (x in 0 until block.zoneWidth) {
+                for (z in 0 until block.zoneLength) {
+                    val (rx, rz) =
+                        RegionRotations.translateZone(
+                            regionRot = block.rotation,
+                            zoneX = x,
+                            zoneZ = z,
+                            zoneWidth = block.zoneWidth,
+                            zoneLength = block.zoneLength,
+                        )
+                    val source = ZoneKey(block.sourceX + x, block.sourceZ + z, block.level)
+                    template[block.destX + rx, block.destZ + rz, block.destLevel] =
+                        RegionZoneCopy(source, block.rotation, flag)
+                }
             }
         }
     }

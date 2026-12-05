@@ -852,6 +852,8 @@ public suspend fun Dialogue.greatGuardianDialogue(quest: TempleOfTheEye) {
     )
     chatPlayer(sad, "Then I guess I'd better go and see Sedridor. Good luck.")
     quest.setStage(access, TempleOfTheEye.Stage.ReportToSedridor)
+    quest.closeActiveScene(player)
+    quest.restoreRiftEntry()
     player.mes("You return to the Wizards' Tower.")
     access.telejump(CoordGrid(3104, 9573, 0))
 }

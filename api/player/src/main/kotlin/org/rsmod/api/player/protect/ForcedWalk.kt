@@ -6,11 +6,21 @@ import org.rsmod.map.CoordGrid
 
 private const val ARRIVAL_GRACE_TICKS = 2
 
-public suspend fun ProtectedAccess.forcedWalk(dest: CoordGrid, crossTiles: Int): Unit =
-    forcedWalk(listOf(dest), crossTiles)
+public suspend fun ProtectedAccess.forcedWalk(
+    dest: CoordGrid,
+    crossTiles: Int,
+    onTick: suspend (elapsed: Int) -> Unit = {},
+): Unit = forcedWalk(listOf(dest), crossTiles, onTick)
 
-/** Bounded scripted crossings bypass collision and restore normal movement on cancellation. */
-public suspend fun ProtectedAccess.forcedWalk(waypoints: List<CoordGrid>, crossTiles: Int) {
+/**
+ * Bounded scripted crossings bypass collision and restore normal movement on cancellation.
+ * [onTick] runs before each step, for scripted events that must happen mid-crossing.
+ */
+public suspend fun ProtectedAccess.forcedWalk(
+    waypoints: List<CoordGrid>,
+    crossTiles: Int,
+    onTick: suspend (elapsed: Int) -> Unit = {},
+) {
     require(waypoints.isNotEmpty()) { "Waypoints must not be empty." }
     require(crossTiles >= 0) { "Crossing duration must not be negative." }
     require(waypoints.all { it.level == player.coords.level }) {
@@ -27,6 +37,7 @@ public suspend fun ProtectedAccess.forcedWalk(waypoints: List<CoordGrid>, crossT
         while (player.coords != dest && elapsed < crossTiles + ARRIVAL_GRACE_TICKS) {
             player.moveSpeed = MoveSpeed.Walk
             player.tempMoveSpeed = MoveSpeed.Walk
+            onTick(elapsed)
             delay(1)
             elapsed++
         }

@@ -64,14 +64,18 @@ Decisions recorded 2026-11-23:
   checks real `miniquest_entertheabyss` completion. The vision message box overflow was fixed by
   splitting it into six short boxes.
   Known gaps for the next pass: the full Guardians of the Rift tutorial is currently summarised by
-  the Great Guardian instead of the per-cell/guardian/altar steps; the tower, arrival, vision and
-  rift scenes now run in a packed private scene montage decoded from the capture, while the
-  stage-100 return and tutorial still hand back to the live map (the tutorial window is defined but
-  not yet used), so the tutorial's scene-only locs and base-NPC removal are not exact; the
-  tutorial's extra ~4,210 Runecraft XP is not granted; the medium-pouch "already acquired" check
+  the Great Guardian instead of the per-cell/guardian/altar steps; the tower, arrival, stage-100
+  temple, vision, rift and tutorial scenes now run in a packed private scene montage decoded from
+  the capture, including both vision destination levels and the tutorial window, with the quest
+  scene exit anchor persisted across logout; the tutorial's extra ~4,210 Runecraft XP is not
+  granted; the medium-pouch "already acquired" check
   covers the inventory, not the bank; and the Abyss's skull/prayer-entry effects beyond the prayer
   drain are not implemented. Evidence: the wiki transcripts plus `temple_of_the_eye.txt` in the
   quest captures directory.
+  Latest capture pass (2026-11-26): private-window transitions reopen the orbs interface and re-sync
+  `4716`/`4717`/`4722` against the live map clock, so the HUD and regen timers survive the scene
+  rebuild. Pending logout now cancels a suspended dialogue and skips the scene rebuild, so logging
+  out from a private window returns to the login screen cleanly.
 
 
 ## Sources

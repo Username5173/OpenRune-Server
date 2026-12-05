@@ -370,6 +370,10 @@ private fun Player.closeModal(interf: String, eventBus: EventBus) {
 }
 
 private fun Player.closeModal(interf: UserInterface, target: Component, eventBus: EventBus) {
+    if (interf.isChatInterface()) {
+        chatModalUnclamp = 0
+        runClientScript(1508, "")
+    }
     ui.modals.remove(target)
     ui.events.clear(interf)
 
@@ -382,6 +386,10 @@ private fun Player.closeModal(interf: UserInterface, target: Component, eventBus
 
     closeOverlayChildren(interf, eventBus)
 }
+
+private fun UserInterface.isChatInterface(): Boolean =
+    id == "interface.chat_left".asRSCM(RSCMType.INTERFACE) ||
+        id == "interface.chat_right".asRSCM(RSCMType.INTERFACE)
 
 private fun Player.closeOverlay(interf: String, eventBus: EventBus) {
     val idInterface =
@@ -690,9 +698,10 @@ internal fun Player.ifChatNpcSpecific(
 private fun chatLogText(text: String): String = text.replace("<br>", " ").take(200)
 
 internal fun Player.ifOpenChat(interf: String, widthAndHeightMode: Int, eventBus: EventBus) {
-    chatModalUnclamp = widthAndHeightMode
     topLevelChatboxResetBackground(this)
     openModal(interf, "component.chatbox:chatmodal", eventBus)
+    chatModalUnclamp = widthAndHeightMode
+    runClientScript(1508, "0")
 }
 
 internal fun Player.ifSetPauseText(component: String, text: String) {

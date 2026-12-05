@@ -1,13 +1,15 @@
 package org.rsmod.content.quest.area.alkharid.templeoftheeye
 
-import jakarta.inject.Inject
-import jakarta.inject.Singleton
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
+import dev.openrune.types.NpcMode
 import dev.openrune.types.aconverted.SpotanimType
+import jakarta.inject.Inject
+import jakarta.inject.Singleton
+import org.rsmod.api.attr.AttributeKey
+import org.rsmod.api.player.interact.NpcInteractions
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.scene.SceneSession
-import org.rsmod.api.player.interact.NpcInteractions
 import org.rsmod.api.player.stat.statBase
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.repo.loc.LocRepository
@@ -21,6 +23,7 @@ import org.rsmod.api.script.onOpLoc1
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.api.script.onOpNpcU
 import org.rsmod.api.script.onPlayerLogin
+import org.rsmod.api.script.onPlayerLogout
 import org.rsmod.content.quest.area.wilderness.entertheabyss.EnterTheAbyss
 import org.rsmod.content.quest.manager.ItemRewardDisplay
 import org.rsmod.content.quest.manager.QuestRequirementResolver
@@ -28,11 +31,13 @@ import org.rsmod.content.quest.manager.QuestScript
 import org.rsmod.content.quest.manager.rewards
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
+import org.rsmod.game.entity.npc.NpcUid
 import org.rsmod.game.entity.util.PathingEntityCommon
 import org.rsmod.game.interact.InteractionOp
 import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocShape
 import org.rsmod.game.map.Direction
+import org.rsmod.game.proj.ProjAnim
 import org.rsmod.game.region.Region
 import org.rsmod.map.CoordGrid
 import org.rsmod.map.zone.ZoneKey
@@ -68,6 +73,7 @@ constructor(
     private var Player.owedPouch by boolVarBit("varbit.tote_owed_pouch")
 
     private val sceneRegions = HashMap<Long, Region>()
+    private val sceneActors = HashMap<Long, MutableList<Npc>>()
 
     internal val puzzleOrder = quest.attribute("ABYSS_ENERGY_ORDER", 0)
     internal val tutorialStep = quest.attribute("RIFT_TUTORIAL_STEP", 0)
@@ -102,6 +108,7 @@ constructor(
         onOpNpc1("npc.tote_felix_temple") { startTempleApprenticeDialogue(it.npc, "felix") }
         onOpNpc1("npc.tote_tamara_temple") { startTempleApprenticeDialogue(it.npc, "tamara") }
         onOpNpc1("npc.tote_great_guardian") { startGreatGuardianDialogue(it.npc) }
+        onOpNpc1("npc.tote_great_guardian_noop") { startGreatGuardianDialogue(it.npc) }
 
         for ((energy, loc) in AbyssalEnergies) {
             onOpLoc1(loc) { this@TempleOfTheEye.touchAbyssalEnergy(this, energy) }
@@ -115,7 +122,16 @@ constructor(
         onOpHeld5(StrongCupOfTea) { startDialogue { destroyStrongCupOfTea() } }
 
         onPlayerLogin {
+            val exit = player.sceneExit()
+            if (exit != null) {
+                clearSceneExit(player)
+                player.coords = exit
+            }
+            player.sceneBuildArea = null
+            player.regionRebuildPending = true
+            player.npcViewDistance = DEFAULT_NPC_VIEW_DISTANCE
             player.uuid?.let(sceneRegions::remove)?.let(regionRepo::unprotect)
+            clearTrackedSceneActors(player)
             if (stage(player) >= Stage.TempleCutscene) {
                 openTowerPortal()
             }
@@ -124,55 +140,93 @@ constructor(
             }
             if (stage(player) >= Stage.RiftCutscene) {
                 openTempleRift()
+            }
+            if (stage(player) in Stage.TempleCutscene until Stage.TutorialComplete) {
                 openRiftEntry()
+            } else {
+                restoreRiftEntry()
             }
             if (stage(player) >= Stage.Tutorial) {
                 openTutorialRift()
             }
             refreshTempleActors(player)
         }
+        onPlayerLogout {
+            val exit = player.sceneExit()
+            if (exit != null) {
+                player.coords = exit
+            }
+            clearSceneExit(player)
+            clearTrackedSceneActors(player)
+            player.npcViewDistance = DEFAULT_NPC_VIEW_DISTANCE
+            player.uuid?.let(sceneRegions::remove)?.let(regionRepo::unprotect)
+            player.sceneBuildArea = null
+        }
     }
 
-    internal fun refreshTempleActors(player: Player) {
-        if (player.coords.x !in 2380..2500 || player.coords.z !in 5620..5760) {
+    internal fun refreshTempleActors(
+        player: Player,
+        map: (CoordGrid) -> CoordGrid = { it },
+        track: Boolean = false,
+    ) {
+        if (!track && (player.coords.x !in 2380..2500 || player.coords.z !in 5620..5760)) {
             return
         }
-        clearTempleActors()
-        spawnTempleActors(player)
+        if (!track) {
+            clearTempleActors()
+        }
+        spawnTempleActors(player, map, track)
     }
 
     internal fun openScene(access: ProtectedAccess): SceneSession? {
-        val region = regionRepo.add(TempleOfTheEyeScene.Montage.template) ?: return null
-        regionRepo.protect(region)
-        access.player.uuid?.let { sceneRegions[it] = region }
+        val uuid = access.player.uuid ?: return null
+        val region =
+            sceneRegions[uuid]
+                ?: regionRepo.add(TempleOfTheEyeScene.Montage.template)?.also {
+                    regionRepo.protect(it)
+                    sceneRegions[uuid] = it
+                }
+                ?: return null
+        access.player.npcViewDistance = SCENE_NPC_VIEW_DISTANCE
         return SceneSession(access, region, TempleOfTheEyeScene.Montage)
     }
 
-    internal fun closeScene(access: ProtectedAccess, session: SceneSession?) {
-        if (session == null) {
-            return
-        }
-        session.close()
-        access.player.uuid?.let(sceneRegions::remove)
-        regionRepo.unprotect(session.region)
+    internal fun closeActiveScene(player: Player) {
+        player.sceneBuildArea = null
+        player.npcViewDistance = DEFAULT_NPC_VIEW_DISTANCE
+        player.uuid?.let(sceneRegions::remove)?.let(regionRepo::unprotect)
+        clearTrackedSceneActors(player)
+        clearSceneExit(player)
     }
 
-    private fun spawnTempleActors(player: Player) {
+    private fun spawnTempleActors(
+        player: Player,
+        map: (CoordGrid) -> CoordGrid,
+        track: Boolean,
+    ) {
         val stage = stage(player)
-        if (stage in Stage.Temple until Stage.RiftCutscene) {
-            spawnTempleNpc("npc.tote_persten_temple", CoordGrid(2400, 5667, 0))
-            spawnTempleNpc("npc.tote_tamara_temple", CoordGrid(2384, 5657, 0))
-            spawnTempleNpc("npc.tote_felix_temple", CoordGrid(2401, 5644, 0))
-            spawnTempleNpc("npc.tote_cordelia_temple", CoordGrid(2398, 5676, 0))
-        }
-        if (stage >= Stage.RiftCutscene) {
-            spawnTempleNpc("npc.tote_tamara_temple", CoordGrid(2462, 5734, 0))
-            spawnTempleNpc("npc.tote_felix_temple", CoordGrid(2464, 5712, 0))
-            spawnTempleNpc("npc.tote_cordelia_temple", CoordGrid(2466, 5733, 0))
+        if (stage in Stage.Temple until Stage.Tutorial) {
             spawnTempleNpc(
-                "npc.tote_great_guardian",
-                CoordGrid(2461, 5725, 0),
-                face = CoordGrid(2463, 5744, 0),
+                player,
+                "npc.tote_persten_temple",
+                map(CoordGrid(2400, 5667, 0)),
+                track,
+                face = map(CoordGrid(2400, 5662, 0)),
+            )
+            spawnTempleNpc(player, "npc.tote_tamara_temple", map(CoordGrid(2384, 5657, 0)), track)
+            spawnTempleNpc(player, "npc.tote_felix_temple", map(CoordGrid(2401, 5644, 0)), track)
+            spawnTempleNpc(player, "npc.tote_cordelia_temple", map(CoordGrid(2398, 5676, 0)), track)
+        }
+        if (stage >= Stage.Tutorial) {
+            spawnTempleNpc(player, "npc.tote_tamara_temple", map(CoordGrid(2462, 5734, 0)), track)
+            spawnTempleNpc(player, "npc.tote_felix_temple", map(CoordGrid(2464, 5712, 0)), track)
+            spawnTempleNpc(player, "npc.tote_cordelia_temple", map(CoordGrid(2466, 5733, 0)), track)
+            spawnTempleNpc(
+                player,
+                "npc.tote_great_guardian_noop",
+                map(CoordGrid(2461, 5725, 0)),
+                track,
+                face = map(CoordGrid(2463, 5744, 0)),
                 spawnDirection = Direction.North,
             )
         }
@@ -293,38 +347,82 @@ constructor(
     }
 
     public fun spawnTempleNpc(
+        player: Player,
         type: String,
         coords: CoordGrid,
+        track: Boolean = false,
         face: CoordGrid? = null,
         spawnDirection: Direction? = null,
-    ) {
-        val existing = npcRepo.findAll(coords).any { it.visType.internalName == type }
-        if (existing) {
-            return
+    ): Npc? {
+        val existing =
+            npcRepo.findAll(coords).firstOrNull { it.visType.internalName == type }
+        if (existing != null) {
+            existing.lockSceneActor()
+            if (track) {
+                trackSceneActor(player, existing)
+            }
+            return existing
         }
         val npc = Npc(type, coords)
+        npc.lockSceneActor()
         if (face != null) {
             npc.faceSquare(face)
         }
         npc.respawnDir = spawnDirection ?: face?.let { directionTo(coords, it) } ?: npc.respawnDir
         npcRepo.add(npc, TempleNpcLifespan)
+        if (track) {
+            trackSceneActor(player, npc)
+        }
+        return npc
     }
 
     internal fun spawnSceneNpc(
+        player: Player,
         type: String,
         coords: CoordGrid,
         face: CoordGrid? = null,
         spawnDirection: Direction? = null,
     ): Npc {
         val npc = Npc(type, coords)
-        npc.movementLocked = true
+        npc.lockSceneActor()
         if (face != null) {
             npc.faceSquare(face)
         }
         npc.respawnDir = spawnDirection ?: face?.let { directionTo(coords, it) } ?: npc.respawnDir
         npcRepo.add(npc, SCENE_NPC_LIFESPAN)
+        trackSceneActor(player, npc)
         return npc
     }
+
+    private fun Npc.lockSceneActor() {
+        mode = NpcMode.None
+        movementLocked = true
+    }
+
+    internal fun trackSceneActor(player: Player, npc: Npc) {
+        val uuid = player.uuid ?: return
+        sceneActors.getOrPut(uuid) { mutableListOf() }.add(npc)
+    }
+
+    internal fun clearTrackedSceneActors(player: Player) {
+        val uuid = player.uuid ?: return
+        val actors = sceneActors.remove(uuid) ?: return
+        for (npc in actors) {
+            if (npc.uid != NpcUid.NULL) {
+                npcRepo.del(npc, Int.MAX_VALUE)
+            }
+        }
+    }
+
+    internal fun setSceneExit(player: Player, anchor: CoordGrid) {
+        player.attr[SCENE_EXIT_COORD] = anchor.packed
+    }
+
+    internal fun clearSceneExit(player: Player) {
+        player.attr.remove(SCENE_EXIT_COORD)
+    }
+
+    private fun Player.sceneExit(): CoordGrid? = attr[SCENE_EXIT_COORD]?.let(::CoordGrid)
 
     private fun directionTo(from: CoordGrid, to: CoordGrid): Direction {
         val dx = (to.x - from.x).coerceIn(-1, 1)
@@ -349,7 +447,16 @@ constructor(
     }
 
     internal fun removeSceneNpc(npc: Npc) {
-        npcRepo.del(npc, Int.MAX_VALUE)
+        untrackSceneActor(npc)
+        if (npc.uid != NpcUid.NULL) {
+            npcRepo.del(npc, Int.MAX_VALUE)
+        }
+    }
+
+    internal fun untrackSceneActor(npc: Npc) {
+        for (actors in sceneActors.values) {
+            actors.remove(npc)
+        }
     }
 
     internal fun clearTempleActors() {
@@ -373,6 +480,48 @@ constructor(
                 LocAngle.East,
                 LocShape.CentrepieceStraight,
             )
+        }
+    }
+
+    internal fun openTowerSceneLocs(map: (CoordGrid) -> CoordGrid = { it }) {
+        replaceSceneLoc(
+            map(CoordGrid(3103, 9576, 0)),
+            "loc.wizards_tower_ladder_noop",
+            LocAngle.South,
+            LocShape.CentrepieceStraight,
+            LocShape.CentrepieceStraight,
+        )
+        ensureSceneLoc(
+            map(CoordGrid(3104, 9574, 0)),
+            "loc.invisible_type8_nonblocking",
+            LocAngle.West,
+            LocShape.CentrepieceStraight,
+        )
+        replaceSceneLoc(
+            map(CoordGrid(3108, 9570, 0)),
+            "loc.poordoor_noop",
+            LocAngle.West,
+            LocShape.WallStraight,
+            LocShape.WallStraight,
+        )
+    }
+
+    private fun replaceSceneLoc(
+        coords: CoordGrid,
+        type: String,
+        angle: LocAngle,
+        shape: LocShape,
+        replaceShape: LocShape,
+    ) {
+        locRepo.findAll(coords).firstOrNull { it.shape == replaceShape }?.let {
+            locRepo.del(it, Int.MAX_VALUE)
+        }
+        ensureSceneLoc(coords, type, angle, shape)
+    }
+
+    private fun ensureSceneLoc(coords: CoordGrid, type: String, angle: LocAngle, shape: LocShape) {
+        if (!locRepo.findLoc(coords, type)) {
+            locRepo.add(coords, type, Int.MAX_VALUE, angle, shape)
         }
     }
 
@@ -402,24 +551,33 @@ constructor(
     }
 
     internal fun openRiftEntry(map: (CoordGrid) -> CoordGrid = { it }) {
+        val entry = map(RIFT_ENTRY)
+        locRepo.findAll(entry).firstOrNull {
+            it.entity.id == "loc.gotr_entry".asRSCM(RSCMType.LOC)
+        }?.let { locRepo.del(it, Int.MAX_VALUE) }
         ensureLoc(
-            map(RIFT_ENTRY),
+            entry,
             "loc.gotr_entry_noop",
             LocAngle.East,
             LocShape.CentrepieceStraight,
         )
-        for (x in 2400..2401) {
-            ensureLoc(
-                map(CoordGrid(x, 5680, 0)),
-                "loc.invisible_type8_blockrange",
-                LocAngle.West,
-                LocShape.CentrepieceStraight,
-            )
-        }
+    }
+
+    internal fun restoreRiftEntry(map: (CoordGrid) -> CoordGrid = { it }) {
+        val entry = map(RIFT_ENTRY)
+        locRepo.findAll(entry).firstOrNull {
+            it.entity.id == "loc.gotr_entry_noop".asRSCM(RSCMType.LOC)
+        }?.let { locRepo.del(it, Int.MAX_VALUE) }
+        ensureLoc(
+            entry,
+            "loc.gotr_entry",
+            LocAngle.East,
+            LocShape.CentrepieceStraight,
+        )
     }
 
     internal fun openTempleBounds(map: (CoordGrid) -> CoordGrid = { it }) {
-        for (x in 2397..2399) {
+        for (x in 2397..2401) {
             ensureLoc(
                 map(CoordGrid(x, 5680, 0)),
                 "loc.invisible_type8_blockrange",
@@ -467,6 +625,42 @@ constructor(
             coords,
             height,
             delay,
+        )
+    }
+
+    internal fun soundArea(
+        coords: CoordGrid,
+        synth: String,
+        delay: Int = 0,
+        loops: Int = 1,
+        radius: Int = 10,
+    ) {
+        worldRepo.soundArea(coords, synth, delay, loops, radius)
+    }
+
+    internal fun mapProjAnim(
+        spotanim: String,
+        source: CoordGrid,
+        target: CoordGrid,
+        startTime: Int,
+        endTime: Int,
+        startHeight: Int,
+        endHeight: Int,
+    ) {
+        worldRepo.projAnim(
+            ProjAnim(
+                spotanim = SpotanimType(spotanim.asRSCM(RSCMType.SPOTANIM)).id,
+                startHeight = startHeight,
+                endHeight = endHeight,
+                startTime = startTime,
+                endTime = endTime,
+                angle = 0,
+                progress = 0,
+                sourceIndex = 0,
+                targetIndex = 0,
+                startCoord = source,
+                endCoord = target,
+            ),
         )
     }
 
@@ -555,9 +749,13 @@ constructor(
         val WizardTowerEntrance = CoordGrid(3112, 3168, 0)
         val TempleArrival = CoordGrid(2400, 5637, 0)
 
+        val SCENE_EXIT_COORD: AttributeKey<Int> = AttributeKey(persistenceKey = "tote_scene_exit")
+
         const val TempleNpcLifespan = 10_000
         const val TEMPLE_ACTOR_RADIUS = 10
         const val SCENE_NPC_LIFESPAN = 1_000
+        const val SCENE_NPC_VIEW_DISTANCE = 48
+        const val DEFAULT_NPC_VIEW_DISTANCE = 32
         val TOWER_PORTAL = CoordGrid(3104, 9574, 0)
         val TEMPLE_CENTER = CoordGrid(2440, 5690, 0)
         val RIFT_ENTRY = CoordGrid(2397, 5628, 0)

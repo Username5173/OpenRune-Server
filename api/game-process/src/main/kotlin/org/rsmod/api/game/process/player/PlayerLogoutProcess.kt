@@ -6,7 +6,7 @@ import org.rsmod.api.player.isLogoutBlocked
 import org.rsmod.api.player.logoutBlockedMessage
 import org.rsmod.api.player.output.ChatType
 import org.rsmod.api.player.output.mes
-import org.rsmod.api.player.ui.ifCloseModals
+import org.rsmod.api.player.ui.ifClose
 import org.rsmod.api.registry.account.AccountRegistry
 import org.rsmod.api.utils.logging.GameExceptionHandler
 import org.rsmod.events.EventBus
@@ -122,7 +122,7 @@ constructor(
         if (!pendingLogout) {
             return
         }
-        ifCloseModals(eventBus)
+        ifClose(eventBus)
         forceExitAreas()
         engineQueues.process(this)
 
