@@ -99,7 +99,9 @@ constructor(
                     return
                 }
             }
-        val entry = ENTRY_TILES[deps.random.of(ENTRY_TILES.size)]
+        val entry =
+            arena.randomSpawnTile(session, 1)
+                ?: CoordGrid(SkotizoArena.ARENA_MIN_X + 2, SkotizoArena.ARENA_MIN_Z + 2, 0)
         val destination = manager.resolveCoord(session, entry)
         if (destination == null) {
             mes("The lair is not available.")
@@ -120,8 +122,11 @@ constructor(
         telejump(destination, TeleportType.Exempt)
         manager.finalizeEntry(player, session, worldClock.cycle)
 
-        val bossTile = BOSS_TILES[deps.random.of(BOSS_TILES.size)]
-        val boss = spawn(session, player, BOSS_NPC, bossTile, Direction.South)
+        val bossSize = ServerCacheManager.getNpc(BOSS_NPC.asRSCM(RSCMType.NPC))?.size ?: 5
+        val bossTile =
+            arena.randomSpawnTile(session, bossSize)
+                ?: CoordGrid(SkotizoArena.ARENA_MIN_X + 2, SkotizoArena.ARENA_MIN_Z + 2, 0)
+        val boss = spawn(session, player, BOSS_NPC, bossTile, Direction.South, movementLocked = false)
         if (boss == null) {
             mes("The lair is not available.")
             defaultLeaveFlow()
@@ -173,13 +178,14 @@ constructor(
         type: String,
         tile: CoordGrid,
         facing: Direction,
+        movementLocked: Boolean = true,
     ): Npc? {
         val resolved = manager.resolveCoord(session, tile) ?: return null
         val npcType = ServerCacheManager.getNpc(type.asRSCM(RSCMType.NPC)) ?: return null
         val npc = Npc(npcType, resolved)
         npc.respawnDir = facing
         npc.mode = NpcMode.None
-        npc.movementLocked = true
+        npc.movementLocked = movementLocked
         deps.npcRepo.add(npc, Int.MAX_VALUE)
         npc.respawns = false
         if (!manager.registerSessionNpc(player, npc)) manager.attachNpc(session.id, npc)
@@ -231,20 +237,6 @@ constructor(
             )
 
         const val ARENA_REGION = 9048
-
-        val ENTRY_TILES =
-            listOf(CoordGrid(2259, 5661, 0), CoordGrid(2277, 5671, 0))
-
-        val BOSS_TILES =
-            listOf(
-                CoordGrid(2261, 5664, 0),
-                CoordGrid(2268, 5652, 0),
-                CoordGrid(2274, 5652, 0),
-                CoordGrid(2272, 5660, 0),
-                CoordGrid(2278, 5657, 0),
-                CoordGrid(2270, 5664, 0),
-                CoordGrid(2262, 5671, 0),
-            )
 
         val ALTAR_TILES =
             listOf(
