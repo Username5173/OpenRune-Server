@@ -355,7 +355,7 @@ object InstanceSettingsTable {
 
         row("dbrow.instance_skotizo") {
             column(KEY, "skotizo")
-            columnCoord(EXIT_COORD, CoordGrid(1663, 10047, 0))
+            columnCoord(EXIT_COORD, CoordGrid(1662, 10049, 0))
             columnCoord(ENTER_COORD, CoordGrid(2268, 5664, 0))
             column(FEE, 0)
             column(MAX_PLAYERS, 1)

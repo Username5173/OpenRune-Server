@@ -12022,6 +12022,9 @@ respawnRate = 100
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=40
 "param.death_anim"="seq.qip_ds_delrith_banished"
+"param.death_sound"=403
+"param.defend_anim"="seq.demon_update_defend"
+"param.dropped_remains"="obj.infernal_ashes"
 "param.boss_hp_bar_mode"=1
 "param.killcount_varp"="varp.total_cata_boss_kills"
 
@@ -16826,6 +16829,12 @@ inherit = "npc.cata_boss_altar_open_n"
 wanderRange = 0
 respawnRate = 100
 blockWalk = "None"
+hitpointsOverride = 100
+attackOverride = 1
+defenceOverride = 1
+strengthOverride = 1
+magicOverride = 1
+rangedOverride = 1
 [npc.params]
 "param.demon"=1
 
@@ -16835,6 +16844,12 @@ inherit = "npc.cata_boss_altar_open_e"
 wanderRange = 0
 respawnRate = 100
 blockWalk = "None"
+hitpointsOverride = 100
+attackOverride = 1
+defenceOverride = 1
+strengthOverride = 1
+magicOverride = 1
+rangedOverride = 1
 [npc.params]
 "param.demon"=1
 
@@ -16844,6 +16859,12 @@ inherit = "npc.cata_boss_altar_open_s"
 wanderRange = 0
 respawnRate = 100
 blockWalk = "None"
+hitpointsOverride = 100
+attackOverride = 1
+defenceOverride = 1
+strengthOverride = 1
+magicOverride = 1
+rangedOverride = 1
 [npc.params]
 "param.demon"=1
 
@@ -16853,6 +16874,12 @@ inherit = "npc.cata_boss_altar_open_w"
 wanderRange = 0
 respawnRate = 100
 blockWalk = "None"
+hitpointsOverride = 100
+attackOverride = 1
+defenceOverride = 1
+strengthOverride = 1
+magicOverride = 1
+rangedOverride = 1
 [npc.params]
 "param.demon"=1
 
@@ -17078,7 +17105,10 @@ wanderRange = 0
 respawnRate = 100
 [npc.params]
 "param.demon"=1
+"param.attack_anim"="seq.demon_attack"
+"param.defend_anim"="seq.demon_block"
 "param.death_anim"="seq.demon_death"
+"param.death_sound"=403
 
 [[npc]]
 id = "npc.arceuus_reanimated_hellhound"

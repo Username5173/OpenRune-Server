@@ -33,6 +33,7 @@ import org.rsmod.game.damage.DamageContributions
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.PlayerList
+import org.rsmod.game.map.collision.isWalkBlocked
 import org.rsmod.game.region.Region
 import org.rsmod.map.CoordGrid
 import org.rsmod.routefinder.collision.CollisionFlagMap
@@ -230,6 +231,11 @@ constructor(
     public fun npcsForInstance(id: InstanceId): List<Npc> = spawnedNpcs[id] ?: emptyList()
 
     public fun regionOf(session: InstanceSession): Region? = regions[session.id]
+
+    public fun isWalkBlocked(session: InstanceSession, coord: CoordGrid): Boolean {
+        if (session.id !in regions) return true
+        return collision.isWalkBlocked(coord)
+    }
 
     public fun resolveCoord(session: InstanceSession, coord: CoordGrid): CoordGrid? {
         val region = regions[session.id] ?: return null
