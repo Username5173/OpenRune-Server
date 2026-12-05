@@ -16916,7 +16916,7 @@ blockWalk = "None"
 [[npc]]
 id = "npc.cata_boss_ankou"
 inherit = "npc.cata_boss_ankou"
-maxRange = 10
+maxRange = 30
 wanderRange = 5
 respawnRate = 100
 [npc.params]
