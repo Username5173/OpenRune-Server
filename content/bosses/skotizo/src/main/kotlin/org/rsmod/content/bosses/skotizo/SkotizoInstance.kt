@@ -158,6 +158,7 @@ constructor(
                 .map { SkotizoArena.Altar(it.first!!, it.second, it.third!!) }
         arena.register(session.id, boss, bossTile, validAltars)
         delay(1)
+        player.resetAnim()
         fadeOverlay(0, 0, 0, 255, FADE_DURATION)
         closeFadeOverlay(cycles = FADE_CLOSE_CYCLES)
         val music =
