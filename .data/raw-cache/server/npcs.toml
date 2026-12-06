@@ -12016,7 +12016,7 @@ inherit = "npc.kourend_black_dragon"
 id = "npc.cata_boss"
 inherit = "npc.cata_boss"
 defaultMode = "None"
-maxRange = 17
+maxRange = 30
 wanderRange = 0
 respawnRate = 100
 [npc.params]

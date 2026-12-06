@@ -5,6 +5,7 @@ import org.rsmod.api.bosses.dsl.*
 import org.rsmod.api.bosses.runtime.BossCombat
 import org.rsmod.api.bosses.runtime.BossDeps
 import org.rsmod.api.bosses.runtime.BossPluginScript
+import org.rsmod.api.bosses.spec.Condition
 import org.rsmod.api.bosses.spec.Effect
 import org.rsmod.api.bosses.spec.HitType
 import org.rsmod.api.bosses.spec.ProjectileConfig
@@ -12,6 +13,7 @@ import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.script.onEvent
 import org.rsmod.game.entity.Npc
+import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.npc.NpcStateEvents
 import org.rsmod.game.hit.Hit
 import org.rsmod.plugin.scripts.ScriptContext
@@ -33,7 +35,11 @@ constructor(
             phase(PHASE_FIGHT) {
                 weightedSelectorRandom {
                     +random(melee, weight = MELEE_WEIGHT, requires = WithinMeleeRange)
-                    +random(magic, weight = MAGIC_WEIGHT, requires = targetWithin(MAGIC_RANGE))
+                    +random(
+                        magic,
+                        weight = MAGIC_WEIGHT,
+                        requires = Condition.Custom { npc, target -> magicInRange(npc, target) },
+                    )
                 }
             }
         }
@@ -77,6 +83,15 @@ constructor(
         VarPlayerIntMapSetter.set(player, "varp.total_cata_boss_kills", count)
         player.mes("Your Skotizo kill count is: <col=ff0000>$count</col>.")
         arena.onBossDeath(state)
+    }
+
+    private fun magicInRange(npc: Npc, target: Player?): Boolean {
+        if (target == null) return false
+        val maxX = npc.coords.x + npc.size - 1
+        val maxZ = npc.coords.z + npc.size - 1
+        val dx = maxOf(npc.coords.x - target.coords.x, 0, target.coords.x - maxX)
+        val dz = maxOf(npc.coords.z - target.coords.z, 0, target.coords.z - maxZ)
+        return maxOf(dx, dz) <= MAGIC_RANGE
     }
 
     private fun melee(): Effect =
