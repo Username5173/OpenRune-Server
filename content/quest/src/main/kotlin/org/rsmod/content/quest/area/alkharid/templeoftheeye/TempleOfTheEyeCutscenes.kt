@@ -365,7 +365,6 @@ private suspend fun Dialogue.templeArrival(
     access.delay(17)
     access.screenFlash(50)
     access.delay(4)
-    sceneTamara(567, "Let me cast a locator spell!")
     access.camMoveToV3(
         scene[CoordGrid(2391, 5641, 0)],
         height = 720,
@@ -378,6 +377,7 @@ private suspend fun Dialogue.templeArrival(
         rate = 232,
         rate2 = 100,
     )
+    sceneTamara(567, "Let me cast a locator spell!")
     party.tamara?.anim("seq.human_castsuperheatitem")
     party.tamara?.spotanim("spotanim.tote_locate_cast", height = 92)
     access.soundSynth("synth.teleportblock_cast", delay = 25)
