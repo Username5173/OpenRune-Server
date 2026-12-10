@@ -4,6 +4,7 @@ import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.types.NpcServerType
+import dev.or2.central.account.Rights
 import jakarta.inject.Inject
 import java.util.IdentityHashMap
 import kotlin.math.max
@@ -21,15 +22,19 @@ import org.rsmod.api.bosses.runtime.spawnOwnedNpc
 import org.rsmod.api.combat.commons.player.finishNpcHit
 import org.rsmod.api.npc.events.NpcHitEvents
 import org.rsmod.api.player.isValidTarget
+import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.player.stat.statSub
+import org.rsmod.api.script.onCommand
 import org.rsmod.api.script.onEvent
+import org.rsmod.game.cheat.Cheat
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.npc.NpcStateEvents
 import org.rsmod.game.entity.player.PlayerUid
 import org.rsmod.game.hit.HitType
 import org.rsmod.game.proj.ProjAnim
+import org.rsmod.map.CoordGrid
 import org.rsmod.map.util.Bounds
 import org.rsmod.map.zone.ZoneKey
 import org.rsmod.plugin.scripts.ScriptContext
@@ -128,6 +133,28 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
         onEvent<NpcStateEvents.Respawn> { if (npc.type.id == queenType.id) initQueen(npc) }
         onEvent<NpcStateEvents.Delete> { forget(npc) }
 
+        onCommand("kqrevert") {
+            desc = "Revert the Kalphite Queen to first form after N ticks"
+            requiredRights = Rights.ADMINISTRATOR
+            cheat { scheduleRevert(this) }
+        }
+        onCommand("kqresetfight") {
+            desc = "Fully reset the Kalphite Queen fight after N ticks"
+            requiredRights = Rights.ADMINISTRATOR
+            cheat { scheduleReset(this) }
+        }
+        onCommand("kqcocoon") {
+            desc = "Force the nearest Kalphite cocoon to hatch a worker"
+            requiredRights = Rights.ADMINISTRATOR
+            cheat { forceCocoon(this) }
+        }
+        onCommand("kqphase") {
+            desc = "Force the Kalphite Queen phase"
+            requiredRights = Rights.ADMINISTRATOR
+            invalidArgs = "Use as ::kqphase first|second"
+            cheat { setPhase(this) }
+        }
+
         deps.extensionRegistry.register(EXT_MAGIC_FIRST) { castMagic(it.npc, it.target, false) }
         deps.extensionRegistry.register(EXT_MAGIC_SECOND) { castMagic(it.npc, it.target, true) }
         deps.extensionRegistry.register(EXT_RANGED_FIRST) { castRanged(it.npc, it.target, false) }
@@ -148,6 +175,72 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
             completeTransition(context.npc)
         }
     }
+
+    private fun scheduleRevert(cheat: Cheat) =
+        with(cheat) {
+            val ticks = args.firstOrNull()?.toIntOrNull() ?: DEBUG_TIMER_TICKS
+            val queen = findQueen(player.coords)
+            if (queen == null) {
+                player.mes("No Kalphite Queen nearby.")
+                return@with
+            }
+            deps.worldQueues.add(ticks.coerceAtLeast(1)) { revertToFirst(queen) }
+            player.mes("Kalphite Queen will revert in $ticks ticks.")
+        }
+
+    private fun scheduleReset(cheat: Cheat) =
+        with(cheat) {
+            val ticks = args.firstOrNull()?.toIntOrNull() ?: DEBUG_TIMER_TICKS
+            val queen = findQueen(player.coords)
+            if (queen == null) {
+                player.mes("No Kalphite Queen nearby.")
+                return@with
+            }
+            deps.worldQueues.add(ticks.coerceAtLeast(1)) { resetFight(queen) }
+            player.mes("Kalphite Queen fight will reset in $ticks ticks.")
+        }
+
+    private fun setPhase(cheat: Cheat) =
+        with(cheat) {
+            val phase = args.firstOrNull()?.lowercase() ?: return@with
+            if (phase != PHASE_FIRST && phase != PHASE_SECOND) {
+                player.mes("Use as ::kqphase first|second")
+                return@with
+            }
+            val queen = findQueen(player.coords)
+            if (queen == null) {
+                player.mes("No Kalphite Queen nearby.")
+                return@with
+            }
+            deps.encounter(queen).transitionTo(phase, deps.mapClock.cycle)
+            if (phase == PHASE_SECOND) {
+                queen.hitpoints = queen.baseHitpointsLvl
+                queen.setHeadIcon(HEAD_ICON_SLOT, HEAD_ICON_GRAPHIC, HEAD_ICON_MELEE)
+            } else {
+                queen.setHeadIcon(HEAD_ICON_SLOT, HEAD_ICON_GRAPHIC, HEAD_ICON_MAGIC_MISSILES)
+            }
+            player.mes("Kalphite Queen phase set to $phase.")
+        }
+
+    private fun forceCocoon(cheat: Cheat) =
+        with(cheat) {
+            val queen = findQueen(player.coords)
+            if (queen == null) {
+                player.mes("No Kalphite Queen nearby.")
+                return@with
+            }
+            if (hatchCocoon(queen)) {
+                player.mes("Hatched a Kalphite worker from a cocoon.")
+            } else {
+                player.mes("No Kalphite cocoon found near the queen.")
+            }
+        }
+
+    private fun findQueen(origin: CoordGrid): Npc? =
+        deps.npcRepo
+            .findAll(ZoneKey.from(origin), DEBUG_ZONE_RADIUS)
+            .filter { it.isType(NPC_QUEEN) }
+            .minByOrNull { it.coords.chebyshevDistance(origin) }
 
     private fun initQueen(npc: Npc) {
         transitionUntil.remove(npc)
@@ -337,12 +430,17 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
 
     private fun rollCocoon(npc: Npc) {
         if (deps.random.of(COCOON_ROLL) != 0) return
-        val cocoon = findCocoon(npc) ?: return
+        hatchCocoon(npc)
+    }
+
+    private fun hatchCocoon(npc: Npc): Boolean {
+        val cocoon = findCocoon(npc) ?: return false
         deps.worldRepo.locAnim(cocoon, SEQ_EGG_OPEN)
         deps.spawnOwnedNpc(npc, NPC_WORKER, cocoon.coords, duration = WORKER_LIFETIME)?.apply {
             anim(SEQ_HATCHING)
             faceSquare(npc.coords)
         }
+        return true
     }
 
     private fun findCocoon(npc: Npc): org.rsmod.game.loc.LocInfo? {
@@ -444,6 +542,8 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
         private const val WORKER_LIFETIME = 500
         private const val RESET_TICKS = 500
         private const val REVERT_TICKS = 2000
+        private const val DEBUG_TIMER_TICKS = 10
+        private const val DEBUG_ZONE_RADIUS = 2
         private const val PHASE_TWO_DEATH_TICKS = 4
         private const val PHASE_TWO_EMERGE_TICKS = 13
         private const val PHASE_TWO_TOTAL_TICKS = PHASE_TWO_DEATH_TICKS + PHASE_TWO_EMERGE_TICKS
