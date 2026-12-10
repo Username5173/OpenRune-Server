@@ -84,8 +84,15 @@ Decisions recorded 2026-11-23:
   capture, `2249 [303:1]` / `if_sethide 303:5` is the HP bar HUD clear already used by
   `clearHealthHud`, `31588` at `2397..2401,5680` is `loc.invisible_type8_blockrange` with the
   captured shape/rotation, and `239:4` is the now-playing text in the 242 cache this server serves
-  (the OSRS 242 capture's `239:9` is its own cache numbering). Live re-capture is still pending
-  because the client MCP endpoint was offline during this pass.
+  (the OSRS 242 capture's `239:9` is its own cache numbering). Fresh capture
+  `20261210T155749-5628142.txt` (2026-12-10) confirms the timings against `temple_of_the_eye.txt`:
+  tower fade/scene/camera/fade/dialogue `359/361/362/363/365` vs `4438/4440/4441/4442/4444`;
+  arrival `386/388/403/404/411/413/420/421` vs `4466/4468/4483/4484/4491/4493/4500/4501`;
+  vision `649/651/654/655/662/667/675` vs `4607/4609/4612/4613/4620/4625/4633`;
+  rift `697/698/699/701` vs `4656/4657/4658/4660`; tutorial `819/821/823` vs
+  `4865/4867/4869`. Logging out from the tutorial private scene reached `LOGIN_SCREEN` with
+  `logout_withreason reason=requested` and no server errors. The fresh transcript also shows the
+  three cutscene music unlocks at the captured ticks and the arrival formation at z5635/5636.
 
 
 ## Sources
