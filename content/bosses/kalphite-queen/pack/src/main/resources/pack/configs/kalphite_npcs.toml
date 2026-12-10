@@ -1,0 +1,54 @@
+[[npc]]
+id = "npc.kalphite_queen"
+inherit = "npc.kalphite_queen"
+respawnDir = "South"
+wanderRange = 5
+
+[[npc]]
+id = "npc.kalphite_flyingqueen"
+inherit = "npc.kalphite_flyingqueen"
+respawnDir = "South"
+wanderRange = 5
+
+[[npc]]
+id = "npc.kalphite_worker"
+inherit = "npc.kalphite_worker"
+respawnDir = "South"
+wanderRange = 5
+
+[[npc]]
+id = "npc.kalphite_worker_chamber"
+inherit = "npc.kalphite_worker_chamber"
+respawnDir = "South"
+wanderRange = 5
+
+[[npc]]
+id = "npc.kalphite_soldier"
+inherit = "npc.kalphite_soldier"
+respawnDir = "South"
+wanderRange = 5
+
+[[npc]]
+id = "npc.kalphite_lord"
+inherit = "npc.kalphite_lord"
+respawnDir = "South"
+wanderRange = 5
+
+[[npc]]
+id = "npc.kalphite_lord_chamber"
+inherit = "npc.kalphite_lord_chamber"
+respawnDir = "South"
+wanderRange = 5
+
+[[npc]]
+id = "npc.kalphite_larva"
+inherit = "npc.kalphite_larva"
+respawnDir = "South"
+wanderRange = 5
+
+[[npc]]
+id = "npc.kalphite_oldman"
+inherit = "npc.kalphite_oldman"
+respawnDir = "North"
+defaultMode = "None"
+wanderRange = 0
