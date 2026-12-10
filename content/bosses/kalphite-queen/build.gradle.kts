@@ -8,6 +8,7 @@ dependencies {
     implementation(projects.api.cheat)
     implementation(projects.api.combat.combatCommons)
     implementation(projects.api.death)
+    implementation(projects.api.instances)
     implementation(projects.api.invtx)
     implementation(projects.api.npc)
     implementation(projects.api.player)

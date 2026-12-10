@@ -1,6 +1,7 @@
 package org.rsmod.content.bosses.kalphitequeen
 
 import jakarta.inject.Inject
+import org.rsmod.api.player.ironman.isAnyIronman
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.script.onOpLoc1
@@ -11,7 +12,12 @@ import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
-class KalphiteQueenLair @Inject constructor(private val locRepo: LocRepository) : PluginScript() {
+class KalphiteQueenLair
+@Inject
+constructor(
+    private val locRepo: LocRepository,
+    private val instance: KalphiteQueenInstance,
+) : PluginScript() {
 
     override fun ScriptContext.startup() {
         onOpLocU(SURFACE_ENTRANCE, ROPE) { attachSurfaceRope(it.loc) }
@@ -21,8 +27,23 @@ class KalphiteQueenLair @Inject constructor(private val locRepo: LocRepository) 
 
         onOpLocU(CHAMBER_ENTRANCE, ROPE) { attachChamberRope(it.loc) }
         onOpLocU(CHAMBER_ENTRANCE_WITH_ROPE, ROPE) { mes(ALREADY_ATTACHED) }
-        onOpLoc2(CHAMBER_ENTRANCE_WITH_ROPE) { teleport(CHAMBER_LANDING) }
-        onOpLoc1(CHAMBER_EXIT) { teleport(CHAMBER_EXIT_LANDING) }
+        onOpLoc1(CHAMBER_ENTRANCE_WITH_ROPE) { enterChamber() }
+        onOpLoc2(CHAMBER_ENTRANCE_WITH_ROPE) { enterChamber() }
+        onOpLoc1(CHAMBER_EXIT) {
+            if (instance.session(player) != null) {
+                instance.leave(this)
+                return@onOpLoc1
+            }
+            teleport(CHAMBER_EXIT_LANDING)
+        }
+    }
+
+    private suspend fun ProtectedAccess.enterChamber() {
+        if (player.isAnyIronman) {
+            instance.enter(this)
+            return
+        }
+        teleport(CHAMBER_LANDING)
     }
 
     private fun ProtectedAccess.attachSurfaceRope(loc: BoundLocInfo) {
