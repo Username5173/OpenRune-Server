@@ -1,3 +1,9 @@
+[gamevals.varp]
+kalphite_lair_state = 64509
+
+[gamevals.varbit]
+kalphite_tattered_head_received = 64509
+
 [gamevals.dbrow]
 music_modern_kalphite_lair = 70000
 music_modern_kalphite_cave = 70001
