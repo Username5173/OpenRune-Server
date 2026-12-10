@@ -387,6 +387,15 @@ Implemented and live-verified on `feat/kalphite-queen`:
   `::kqkc <kills>`, `::kqreset`, `::kqinstance`, `::kqrope`,
   `::kqphase first|second`, `::kqrevert [ticks]`, `::kqresetfight [ticks]`,
   `::kqcocoon`, `::kqlair`, `::kqtunnel`, `::kqcrevice`, `::kqlairinfo`.
-
-The timer tests still need the full 20-minute revert and 5-minute reset
-runs (the earlier checks used the debug scheduler).
+- Spawn audit: every upper-lair and chamber kalphite observed in the
+  capture reports `face=South wander=5`; the different `spawnangle` values
+  in the packet log are the NPCs' current facing from wandering, not their
+  respawn direction.
+- The real 20-minute second-form revert was verified in the live chamber:
+  the airborne queen reverted to `npc.kalphite_queen` and retained
+  `102/255` hitpoints.
+- The real 5-minute no-combat reset was verified live: after leaving the
+  chamber and waiting out the timer, the queen was `255/255` again.
+- The crevice's elite-diary and 86-Agility gates were verified with their
+  exact denial messages, and the squeeze sounds were observed on the same
+  ticks as the packet log.
