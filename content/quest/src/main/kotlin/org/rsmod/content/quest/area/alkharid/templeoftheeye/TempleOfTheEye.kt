@@ -255,11 +255,10 @@ constructor(
             Tutorial.SHOW_ESSENCE -> tutorialHintTile(player, Tutorial.UNCHARGED_CELLS_TILE)
             Tutorial.REPLACE_BARRIER -> tutorialHintTile(player, Tutorial.TILE, height = 32)
             Tutorial.POWER_GUARDIAN,
-            Tutorial.MORE_POWER,
             Tutorial.CLOSE_RIFT,
             -> tutorialHintNpc(player, "npc.tote_great_guardian")
             Tutorial.WATER_PORTAL -> tutorialHintTile(player, Tutorial.MINING_ROCK_TILE)
-            Tutorial.SHOW_CELL_TALISMAN,
+            Tutorial.MORE_POWER,
             Tutorial.TALISMAN_RETURN,
             -> tutorialHintNpc(player, "npc.tote_tamara_temple")
             Tutorial.STRONGER_GUARDIAN ->
@@ -792,7 +791,7 @@ constructor(
         ) {
             closeMindPortal(player)
         }
-        if (stage in Tutorial.WATER_PORTAL until Tutorial.TALISMAN_RETURN) {
+        if (stage in Tutorial.WATER_PORTAL until Tutorial.CHARGE_BARRIER) {
             openWaterPortal(player)
         } else if (
             locRepo.findLoc(
@@ -877,7 +876,13 @@ constructor(
             (INITIAL_CREATURE_SPAWN.z - 1 downTo CREATURE_SPAWN_Z).map { z ->
                 tutorialCoords(player, CoordGrid(INITIAL_CREATURE_SPAWN.x, z, 0))
             }
-        spawnTutorialCreature(player, Tutorial.ABYSSAL_LEECH, start, waypoints)
+        spawnTutorialCreature(
+            player,
+            Tutorial.ABYSSAL_LEECH,
+            start,
+            waypoints,
+            MoveRestrict.NoClip,
+        )
     }
 
     private fun spawnTutorialCreature(
@@ -885,11 +890,12 @@ constructor(
         type: String,
         coords: CoordGrid,
         waypoints: List<CoordGrid> = emptyList(),
+        moveRestrict: MoveRestrict = MoveRestrict.PassThru,
     ): Npc {
         val npc = Npc(type, coords)
         npc.mode = NpcMode.None
         npc.ignoreCombatInteractions = true
-        npc.moveRestrict = MoveRestrict.PassThru
+        npc.moveRestrict = moveRestrict
         npc.respawns = false
         npcRepo.add(npc, SCENE_NPC_LIFESPAN)
         trackSceneActor(player, npc)
@@ -1078,7 +1084,7 @@ constructor(
         PathingEntityCommon.telejump(player, collision, returnCoords)
         player.attr.remove(TUTORIAL_RETURN_COORD)
         restoreTutorialLocs(player)
-        if (tutorialStage(player) == Tutorial.MORE_POWER) {
+        if (tutorialStage(player) in Tutorial.WATER_PORTAL..Tutorial.MORE_POWER) {
             tutorialHintNpc(player, "npc.tote_great_guardian")
         } else {
             tutorialHintNpc(player, "npc.tote_tamara_temple")

@@ -53,9 +53,13 @@ constructor(private val game: GotrGame, private val temple: TempleOfTheEye) : Pl
             mesbox("Your inventory is too full to hold any more essence.")
             return
         }
-        if (!temple.isTutorial(player)) {
-            player.statAdvance("stat.crafting", xpPerEssence())
-        } else if (inv.count(FRAGMENT) <= 0) {
+        player.statAdvance(
+            "stat.crafting",
+            xpPerEssence(),
+            rate = 1.0,
+            globalRate = 1.0,
+        )
+        if (temple.isTutorial(player) && inv.count(FRAGMENT) <= 0) {
             temple.tutorialHintAfterWorkbench(player)
         }
         anim(CHISEL_ANIM)

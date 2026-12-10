@@ -41,8 +41,9 @@ internal object Tutorial {
     const val SHOW_ESSENCE = 60
     const val REPLACE_BARRIER = 65
     const val POWER_GUARDIAN = 70
-    const val WATER_PORTAL = 75
-    const val MORE_POWER = 80
+    const val FIRST_POWER = 75
+    const val WATER_PORTAL = 80
+    const val MORE_POWER = 85
     const val SHOW_CELL_TALISMAN = 85
     const val STRONGER_GUARDIAN = 90
     const val TALISMAN_RETURN = 95
@@ -146,7 +147,7 @@ internal object TutorialRules {
     fun creatureTier(stage: Int): Int =
         when {
             stage >= Tutorial.CHARGE_BARRIER -> 3
-            stage >= Tutorial.MORE_POWER -> 2
+            stage >= Tutorial.WATER_PORTAL -> 2
             stage >= Tutorial.SHOW_ESSENCE -> 1
             stage >= Tutorial.MORE_CREATURES -> 0
             else -> -1
@@ -319,11 +320,6 @@ internal suspend fun Dialogue.tutorialTamaraDialogue(quest: TempleOfTheEye) {
                     "Make sure you take another uncharged cell with you.",
             )
             chatPlayer(neutral, "Alright, I'll be back.")
-        }
-        stage < Tutorial.SHOW_CELL_TALISMAN -> {
-            chatPlayer(quiz, "What do we do now?")
-            tamaraTemple(neutral, "Just use those stones to power up the guardian again.")
-            chatPlayer(neutral, "Alright, I'll get right on it.")
         }
         stage < Tutorial.STRONGER_GUARDIAN -> tutorialTamaraShowTalisman(quest)
         stage < Tutorial.TALISMAN_RETURN -> {
@@ -556,19 +552,20 @@ private suspend fun Dialogue.tutorialPowerGuardian(quest: TempleOfTheEye, stone:
     )
     greatGuardian(neutral, "Human, the stones have fueled me, but more are needed.")
     if (stone == Tutorial.CATALYTIC_STONE) {
+        quest.setTutorialStage(player, Tutorial.FIRST_POWER)
         chatPlayer(neutral, "The guardian still needs more energy!")
         tamaraTemple(neutral, "I guess we need to repeat the process again.")
         greatGuardian(
             neutral,
             "I shall now use power from the Abyss to open a portal to the Runic Altar of Water.",
         )
+        quest.setTutorialStage(player, Tutorial.WATER_PORTAL)
         tamaraTemple(
             neutral,
             "Looks like the portal to the Mind Altar has closed. I guess the guardian only keeps " +
                 "them open for so long. You'll need to use the new portal instead. Make sure you " +
                 "take another uncharged cell with you.",
         )
-        quest.setTutorialStage(player, Tutorial.WATER_PORTAL)
         quest.closeMindPortal(player)
         quest.openWaterPortal(player)
         quest.tutorialHintTile(player, Tutorial.MINING_ROCK_TILE)
