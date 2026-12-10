@@ -1,0 +1,67 @@
+package org.rsmod.content.bosses.kalphitequeen
+
+import jakarta.inject.Inject
+import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.repo.loc.LocRepository
+import org.rsmod.api.script.onOpLoc1
+import org.rsmod.api.script.onOpLoc2
+import org.rsmod.api.script.onOpLocU
+import org.rsmod.game.loc.BoundLocInfo
+import org.rsmod.map.CoordGrid
+import org.rsmod.plugin.scripts.PluginScript
+import org.rsmod.plugin.scripts.ScriptContext
+
+class KalphiteQueenLair @Inject constructor(private val locRepo: LocRepository) : PluginScript() {
+
+    override fun ScriptContext.startup() {
+        onOpLocU(SURFACE_ENTRANCE, ROPE) { attachSurfaceRope(it.loc) }
+        onOpLocU(SURFACE_ENTRANCE_WITH_ROPE, ROPE) { mes(ALREADY_ATTACHED) }
+        onOpLoc1(SURFACE_ENTRANCE_WITH_ROPE) { teleport(SURFACE_LANDING) }
+        onOpLoc1(BURROW_EXIT) { teleport(SURFACE_EXIT) }
+
+        onOpLocU(CHAMBER_ENTRANCE, ROPE) { attachChamberRope(it.loc) }
+        onOpLocU(CHAMBER_ENTRANCE_WITH_ROPE, ROPE) { mes(ALREADY_ATTACHED) }
+        onOpLoc2(CHAMBER_ENTRANCE_WITH_ROPE) { teleport(CHAMBER_LANDING) }
+        onOpLoc1(CHAMBER_EXIT) { teleport(CHAMBER_EXIT_LANDING) }
+    }
+
+    private fun ProtectedAccess.attachSurfaceRope(loc: BoundLocInfo) {
+        if (!attachRope(loc, SURFACE_ENTRANCE_WITH_ROPE)) return
+        teleport(SURFACE_LANDING)
+    }
+
+    private fun ProtectedAccess.attachChamberRope(loc: BoundLocInfo) {
+        attachRope(loc, CHAMBER_ENTRANCE_WITH_ROPE)
+    }
+
+    private fun ProtectedAccess.attachRope(loc: BoundLocInfo, withRope: String): Boolean {
+        if (invDel(inv, ROPE, 1).failure) {
+            mes(NEED_ROPE)
+            return false
+        }
+        vars[ROPE_VARBIT] = 1
+        locRepo.del(loc, ROPE_DURATION)
+        locRepo.add(loc.coords, withRope, ROPE_DURATION, loc.angle, loc.shape)
+        return true
+    }
+
+    private companion object {
+        private const val SURFACE_ENTRANCE = "loc.kalphite_burrow_entrance"
+        private const val SURFACE_ENTRANCE_WITH_ROPE = "loc.kalphite_burrow_entrance_withrope"
+        private const val BURROW_EXIT = "loc.kalphite_burrow_exit"
+        private const val CHAMBER_ENTRANCE = "loc.kalphite_chamber_entrance_update"
+        private const val CHAMBER_ENTRANCE_WITH_ROPE = "loc.kalphite_chamber_entrance_withrope"
+        private const val CHAMBER_EXIT = "loc.kalphite_chamber_exit"
+        private const val ROPE = "obj.rope"
+        private const val ROPE_VARBIT = "varbit.kalphite_chamber_entrance_rope"
+        private const val ROPE_DURATION = 200
+
+        private const val NEED_ROPE = "You need a rope to do that."
+        private const val ALREADY_ATTACHED = "There's already a rope attached to this entrance."
+
+        private val SURFACE_LANDING = CoordGrid(3483, 9510, 2)
+        private val SURFACE_EXIT = CoordGrid(3226, 3108, 0)
+        private val CHAMBER_LANDING = CoordGrid(3508, 9493, 0)
+        private val CHAMBER_EXIT_LANDING = CoordGrid(3508, 9497, 2)
+    }
+}
