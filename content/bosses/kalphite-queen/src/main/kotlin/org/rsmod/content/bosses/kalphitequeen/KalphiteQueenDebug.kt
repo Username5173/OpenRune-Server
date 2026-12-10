@@ -30,6 +30,8 @@ constructor(
     private val protectedAccess: ProtectedAccessLauncher,
     private val deps: BossDeps,
     private val instance: KalphiteQueenInstance,
+    private val lairState: KalphiteQueenLairState,
+    private val braziers: KalphiteQueenBraziers,
 ) : PluginScript() {
 
     override fun ScriptContext.startup() {
@@ -74,6 +76,26 @@ constructor(
             desc = "Attach a rope to the chamber entrance for instance testing"
             requiredRights = Rights.ADMINISTRATOR
             cheat(::attachRope)
+        }
+        onCommand("kqlair") {
+            desc = "Teleport to the upper Kalphite Lair landing"
+            requiredRights = Rights.ADMINISTRATOR
+            cheat(::teleportUpperLair)
+        }
+        onCommand("kqtunnel") {
+            desc = "Teleport to the Dorgesh-Kaan tunnel entrance in the lair"
+            requiredRights = Rights.ADMINISTRATOR
+            cheat(::teleportTunnel)
+        }
+        onCommand("kqcrevice") {
+            desc = "Teleport to the agility crevice near the chamber entrance"
+            requiredRights = Rights.ADMINISTRATOR
+            cheat(::teleportCrevice)
+        }
+        onCommand("kqlairinfo") {
+            desc = "Print lair occupancy and brazier state"
+            requiredRights = Rights.ADMINISTRATOR
+            cheat(::printLairInfo)
         }
     }
 
@@ -164,6 +186,36 @@ constructor(
             }
         }
 
+    private fun teleportUpperLair(cheat: Cheat) =
+        with(cheat) {
+            protectedAccess.launch(player) {
+                player.mes("Teleported to the upper Kalphite Lair.")
+                telejump(UPPER_LAIR_LANDING, TeleportType.Exempt)
+            }
+        }
+
+    private fun teleportTunnel(cheat: Cheat) =
+        with(cheat) {
+            protectedAccess.launch(player) {
+                player.mes("Teleported to the Dorgesh-Kaan tunnel.")
+                telejump(TUNNEL_LANDING, TeleportType.Exempt)
+            }
+        }
+
+    private fun teleportCrevice(cheat: Cheat) =
+        with(cheat) {
+            protectedAccess.launch(player) {
+                player.mes("Teleported to the agility crevice.")
+                telejump(CREVICE_LANDING, TeleportType.Exempt)
+            }
+        }
+
+    private fun printLairInfo(cheat: Cheat) =
+        with(cheat) {
+            player.mes(lairState.debugSummary())
+            player.mes(braziers.debugState())
+        }
+
     private fun listSpawns(cheat: Cheat) =
         with(cheat) {
             val origin = player.coords
@@ -196,5 +248,8 @@ constructor(
         private const val ROPE_VARBIT = "varbit.kalphite_chamber_entrance_rope"
         private const val ROPE_DURATION = 5000
         private val KQ_LANDING = CoordGrid(3508, 9493, 0)
+        private val UPPER_LAIR_LANDING = CoordGrid(3483, 9510, 2)
+        private val TUNNEL_LANDING = CoordGrid(3514, 9520, 2)
+        private val CREVICE_LANDING = CoordGrid(3500, 9510, 2)
     }
 }

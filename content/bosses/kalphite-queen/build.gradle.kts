@@ -7,6 +7,7 @@ dependencies {
     implementation(projects.api.bosses)
     implementation(projects.api.cheat)
     implementation(projects.api.combat.combatCommons)
+    implementation(projects.api.config)
     implementation(projects.api.death)
     implementation(projects.api.instances)
     implementation(projects.api.invtx)
@@ -18,4 +19,6 @@ dependencies {
     implementation(projects.api.script)
     implementation(projects.engine.game)
     implementation(projects.engine.map)
+    implementation(projects.content.quest)
+    implementation(projects.content.travel.mapTransports)
 }

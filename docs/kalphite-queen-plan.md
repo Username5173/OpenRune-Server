@@ -367,12 +367,26 @@ Implemented and live-verified on `feat/kalphite-queen`:
   returned to crawling form at 255/255.
 - Cocoon hatching was force-tested with `::kqcocoon`; a chamber worker
   (npc 961) spawned from a cocoon in the instance.
+- Dorgesh-Kaan tunnel (`loc.kalphite_hive_wall_update_entrance` 23596 and
+  `loc.dorgesh_caves_kalphite_l/r` 22656/22657) uses the existing transport
+  rows for both directions and gates on Death to the Dorgeshuun. The exact
+  landings are (2711, 5206, 0) from the lair and (3514, 9521, 2) /
+  (3514, 9520, 2) back from the dungeon.
+- 86-Agility crevice (`loc.kalphite_wall_shortcut` 16465) requires the
+  Desert Elite Diary and plays the captured three-stage squeeze:
+  sequences 2594/2590/2595, sounds 2676/2489/2490, three 30-cycle exact
+  moves from (3500,9510) to (3506,9505) and back.
+- Crack (`loc.kalphite_peek_crack` 29705) and the chamber entrance's
+  third option ("Look-inside") report lair occupancy and how long it has
+  been empty; the count includes private KQ instance occupants.
+- The two ironman indicator braziers (`kalphite_ironman_brazier_multi_off`
+  43471 / `_multi_on` 43473) at (3507, 9491, 2) and (3507, 9505, 2) light
+  while any private KQ instance has an occupant and go out when the last
+  one leaves.
 - Debug commands: `::kq`, `::kqspawns`, `::kqinfo`, `::kqhp <hp>`,
   `::kqkc <kills>`, `::kqreset`, `::kqinstance`, `::kqrope`,
   `::kqphase first|second`, `::kqrevert [ticks]`, `::kqresetfight [ticks]`,
-  `::kqcocoon`.
+  `::kqcocoon`, `::kqlair`, `::kqtunnel`, `::kqcrevice`, `::kqlairinfo`.
 
-Deferred: Dorgesh-Kaan tunnel, 86-agility crevice, and the two ironman
-instance indicator braziers (their loc ids are not present in the current
-server cache dump). The timer tests used the debug scheduler rather than
-waiting the full 20/5 minutes.
+The timer tests still need the full 20-minute revert and 5-minute reset
+runs (the earlier checks used the debug scheduler).

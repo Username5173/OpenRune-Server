@@ -1,11 +1,14 @@
 package org.rsmod.content.bosses.kalphitequeen
 
 import jakarta.inject.Inject
+import org.rsmod.api.game.process.GameLifecycle
 import org.rsmod.api.player.ironman.isAnyIronman
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.repo.loc.LocRepository
+import org.rsmod.api.script.onEvent
 import org.rsmod.api.script.onOpLoc1
 import org.rsmod.api.script.onOpLoc2
+import org.rsmod.api.script.onOpLoc3
 import org.rsmod.api.script.onOpLocU
 import org.rsmod.game.loc.BoundLocInfo
 import org.rsmod.map.CoordGrid
@@ -17,9 +20,12 @@ class KalphiteQueenLair
 constructor(
     private val locRepo: LocRepository,
     private val instance: KalphiteQueenInstance,
+    private val lairState: KalphiteQueenLairState,
 ) : PluginScript() {
 
     override fun ScriptContext.startup() {
+        onEvent<GameLifecycle.LateCycle> { lairState.tick() }
+
         onOpLocU(SURFACE_ENTRANCE, ROPE) { attachSurfaceRope(it.loc) }
         onOpLocU(SURFACE_ENTRANCE_WITH_ROPE, ROPE) { mes(ALREADY_ATTACHED) }
         onOpLoc1(SURFACE_ENTRANCE_WITH_ROPE) { teleport(SURFACE_LANDING) }
@@ -29,6 +35,8 @@ constructor(
         onOpLocU(CHAMBER_ENTRANCE_WITH_ROPE, ROPE) { mes(ALREADY_ATTACHED) }
         onOpLoc1(CHAMBER_ENTRANCE_WITH_ROPE) { enterChamber() }
         onOpLoc2(CHAMBER_ENTRANCE_WITH_ROPE) { enterChamber() }
+        onOpLoc3(CHAMBER_ENTRANCE) { lairState.peek(this) }
+        onOpLoc3(CHAMBER_ENTRANCE_WITH_ROPE) { lairState.peek(this) }
         onOpLoc1(CHAMBER_EXIT) {
             if (instance.session(player) != null) {
                 instance.leave(this)
