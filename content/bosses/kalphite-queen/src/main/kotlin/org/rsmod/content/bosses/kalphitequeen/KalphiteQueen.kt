@@ -164,19 +164,19 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
     }
 
     private fun NpcHitEvents.Modify.onFirstFormHit() {
+        if (!hit.isFromPlayer) return
+        if (transitioning[npc] == true) {
+            hit.damage = 0
+            return
+        }
         val encounter = deps.encounter(npc)
         if (encounter.currentPhaseName != PHASE_FIRST) return
-        if (!hit.isFromPlayer) return
 
         val attacker = hit.sourceUid?.let { PlayerUid(it).resolve(deps.playerList) } ?: return
         bumpCombat(npc)
         val damage = hit.damage
         if (damage > 0) {
             rollCocoon(npc)
-        }
-        if (transitioning[npc] == true) {
-            hit.damage = 0
-            return
         }
         if (npc.hitpoints <= 1 || damage >= npc.hitpoints) {
             hit.damage = max(npc.hitpoints - 1, 0)
@@ -202,28 +202,29 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
         )
 
         val projanim =
-            ServerCacheManager.getProjectile(
-                (if (secondForm) PROJANIM_MAGIC else PROJANIM_MAGIC).asRSCM(RSCMType.PROJANIM),
-            ) ?: return
+            ServerCacheManager.getProjectile(PROJANIM_MAGIC.asRSCM(RSCMType.PROJANIM)) ?: return
         val targets = magicTargets(npc, target)
         var previous = npc.coords.translate(MAGIC_OFFSET_X, MAGIC_OFFSET_Z)
-        var startTime = projanim.delay
+        var startTime = if (secondForm) MAGIC_START_SECOND else MAGIC_START_FIRST
+        val endHeight = if (secondForm) MAGIC_END_SECOND else MAGIC_END_FIRST
+        val startHeight = if (secondForm) MAGIC_START_HEIGHT_SECOND else MAGIC_START_HEIGHT_FIRST
+        val angle = MAGIC_ANGLE
+        val progress = if (secondForm) MAGIC_PROGRESS_SECOND else MAGIC_PROGRESS_FIRST
         var totalDistance = 0
 
         for ((index, victim) in targets.withIndex()) {
             val distance = Bounds(previous).distanceTo(Bounds(victim.coords))
             val travel = projanim.lengthAdjustment + projanim.stepMultiplier * distance
             val endTime = startTime + max(travel, 1)
-            val startHeight = if (index == 0) projanim.startHeight else projanim.endHeight
             val proj =
                 ProjAnim(
                     spotanim = GLOW_TRAVEL_ID,
-                    startHeight = startHeight,
-                    endHeight = projanim.endHeight,
+                    startHeight = if (index == 0) startHeight else endHeight,
+                    endHeight = endHeight,
                     startTime = startTime,
                     endTime = endTime,
-                    angle = projanim.angle,
-                    progress = projanim.progress,
+                    angle = angle,
+                    progress = progress,
                     sourceIndex = npc.slotId + 1,
                     targetIndex = -(victim.slotId + 1),
                     startCoord = previous,
@@ -450,6 +451,15 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
         private const val SPOT_MAGIC_FIRST = "spotanim.kalphite_glow"
         private const val SPOT_MAGIC_SECOND = "spotanim.kalphite_queen_glow"
         private const val GLOW_TRAVEL_ID = 280
+        private const val MAGIC_START_FIRST = 45
+        private const val MAGIC_START_SECOND = 10
+        private const val MAGIC_START_HEIGHT_FIRST = 65
+        private const val MAGIC_START_HEIGHT_SECOND = 63
+        private const val MAGIC_END_FIRST = 43
+        private const val MAGIC_END_SECOND = 31
+        private const val MAGIC_ANGLE = 10
+        private const val MAGIC_PROGRESS_FIRST = 144
+        private const val MAGIC_PROGRESS_SECOND = 170
         private const val SPOT_MAGIC_IMPACT = "spotanim.kalphite_glow_impact"
         private const val SPOT_SPINE_FIRST = "spotanim.kalphite_spine"
         private const val SPOT_SPINE_SECOND = "spotanim.kalphite_queen_spine"
