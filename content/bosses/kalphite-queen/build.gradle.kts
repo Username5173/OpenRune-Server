@@ -4,10 +4,13 @@ plugins {
 
 dependencies {
     implementation(projects.api.account)
+    implementation(projects.api.bosses)
     implementation(projects.api.cheat)
+    implementation(projects.api.combat.combatCommons)
     implementation(projects.api.invtx)
     implementation(projects.api.npc)
     implementation(projects.api.player)
+    implementation(projects.api.playerOutput)
     implementation(projects.api.pluginCommons)
     implementation(projects.api.repo)
     implementation(projects.api.script)

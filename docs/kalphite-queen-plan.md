@@ -1,6 +1,6 @@
 # Kalphite Queen — implementation plan
 
-Branch: `feat/kalphite-queen` (based on `openrune/main` at `141ae25f8`).
+Branch: `feat/kalphite-queen` (based on `openrune/main` at `33a05f1df`).
 
 Scope of this document: plan only. No gameplay code is written yet.
 
