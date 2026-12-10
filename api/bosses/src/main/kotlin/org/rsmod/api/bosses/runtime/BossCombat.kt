@@ -196,6 +196,7 @@ object BossCombat {
     }
 
     private fun tickEncounter(npc: Npc, access: StandardNpcAccess?, target: Player?, deps: BossDeps) {
+        if (npc.hitpoints <= 0) return
         val encounter = deps.encounterRegistry.of(npc)
         val spec = encounter.spec
         if (encounter.currentPhase == null) return
