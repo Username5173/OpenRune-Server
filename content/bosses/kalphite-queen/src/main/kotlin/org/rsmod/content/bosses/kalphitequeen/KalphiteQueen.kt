@@ -201,8 +201,6 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
             radius = SOUND_RADIUS,
         )
 
-        val projanim =
-            ServerCacheManager.getProjectile(PROJANIM_MAGIC.asRSCM(RSCMType.PROJANIM)) ?: return
         val targets = magicTargets(npc, target)
         var previous = npc.coords.translate(MAGIC_OFFSET_X, MAGIC_OFFSET_Z)
         var startTime = if (secondForm) MAGIC_START_SECOND else MAGIC_START_FIRST
@@ -214,8 +212,7 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
 
         for ((index, victim) in targets.withIndex()) {
             val distance = Bounds(previous).distanceTo(Bounds(victim.coords))
-            val travel = projanim.lengthAdjustment + projanim.stepMultiplier * distance
-            val endTime = startTime + max(travel, 1)
+            val endTime = startTime + max(MAGIC_STEP * distance, 1)
             val proj =
                 ProjAnim(
                     spotanim = GLOW_TRAVEL_ID,
@@ -259,29 +256,27 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
         npc.anim(if (secondForm) SEQ_RANGED_SECOND else SEQ_RANGED_FIRST)
         deps.worldRepo.soundArea(npc, SYNTH_SPINES, radius = SOUND_RADIUS)
 
-        val projanim =
-            ServerCacheManager.getProjectile(
-                (if (secondForm) PROJANIM_SPINE_SECOND else PROJANIM_SPINE_FIRST)
-                    .asRSCM(RSCMType.PROJANIM),
-            ) ?: return
         val spotanim =
             (if (secondForm) SPOT_SPINE_SECOND else SPOT_SPINE_FIRST)
                 .asRSCM(RSCMType.SPOTANIM)
         val source = npc.coords.translate(MAGIC_OFFSET_X, MAGIC_OFFSET_Z)
+        val startTime = if (secondForm) RANGED_START_SECOND else RANGED_START_FIRST
+        val startHeight = if (secondForm) RANGED_START_HEIGHT_SECOND else RANGED_START_HEIGHT_FIRST
+        val angle = if (secondForm) RANGED_ANGLE_SECOND else RANGED_ANGLE_FIRST
+        val progress = if (secondForm) RANGED_PROGRESS_SECOND else RANGED_PROGRESS_FIRST
 
         for (victim in rangedTargets(npc, target)) {
             val distance = Bounds(source).distanceTo(Bounds(victim.coords))
-            val endTime =
-                ProjAnim.calculateEndTime(projanim, distance).coerceAtLeast(projanim.delay + 1)
+            val endTime = startTime + max(RANGED_STEP * distance, 1)
             val proj =
                 ProjAnim(
                     spotanim = spotanim,
-                    startHeight = projanim.startHeight,
-                    endHeight = projanim.endHeight,
-                    startTime = projanim.delay,
+                    startHeight = startHeight,
+                    endHeight = RANGED_END_HEIGHT,
+                    startTime = startTime,
                     endTime = endTime,
-                    angle = projanim.angle,
-                    progress = projanim.progress,
+                    angle = angle,
+                    progress = progress,
                     sourceIndex = npc.slotId + 1,
                     targetIndex = -(victim.slotId + 1),
                     startCoord = source,
@@ -431,8 +426,8 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
         private const val COCOON_RANGE = 10
         private const val COCOON_ZONE_RADIUS = 2
         private const val WORKER_LIFETIME = 500
-        private const val RESET_TICKS = 300
-        private const val REVERT_TICKS = 1200
+        private const val RESET_TICKS = 500
+        private const val REVERT_TICKS = 2000
         private const val PHASE_TWO_DEATH_TICKS = 4
         private const val PHASE_TWO_EMERGE_TICKS = 13
 
@@ -460,7 +455,19 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
         private const val MAGIC_ANGLE = 10
         private const val MAGIC_PROGRESS_FIRST = 144
         private const val MAGIC_PROGRESS_SECOND = 170
+        private const val MAGIC_STEP = 10
         private const val SPOT_MAGIC_IMPACT = "spotanim.kalphite_glow_impact"
+
+        private const val RANGED_START_FIRST = 30
+        private const val RANGED_START_SECOND = 10
+        private const val RANGED_START_HEIGHT_FIRST = 30
+        private const val RANGED_START_HEIGHT_SECOND = 50
+        private const val RANGED_END_HEIGHT = 31
+        private const val RANGED_ANGLE_FIRST = 20
+        private const val RANGED_ANGLE_SECOND = 10
+        private const val RANGED_PROGRESS_FIRST = 255
+        private const val RANGED_PROGRESS_SECOND = 170
+        private const val RANGED_STEP = 10
         private const val SPOT_SPINE_FIRST = "spotanim.kalphite_spine"
         private const val SPOT_SPINE_SECOND = "spotanim.kalphite_queen_spine"
 
@@ -468,10 +475,6 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
         private const val SYNTH_MAGIC_SECOND = "synth.kalthite_lightning_glow"
         private const val SYNTH_MAGIC_IMPACT = "synth.kalthite_lightning_impact"
         private const val SYNTH_SPINES = "synth.kalphite_queen_spines"
-
-        private const val PROJANIM_MAGIC = "projanim.kalphite_glow_travel"
-        private const val PROJANIM_SPINE_FIRST = "projanim.kalphite_spine"
-        private const val PROJANIM_SPINE_SECOND = "projanim.kalphite_queen_spine"
 
         private const val LOC_EMERGING_LEGS = "loc.kalphite_update_queen_emerging_legs"
         private const val COCOON = "loc.kalphite_egg"
