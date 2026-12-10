@@ -288,7 +288,7 @@ private suspend fun Dialogue.templeArrival(
     access.spotanim("spotanim.tote_teleport")
     access.soundSynth("synth.quick_teleport")
     access.delay(3)
-    party.persten.walkScene(scene[CoordGrid(2398, 5637, 0)])
+    party.persten.walkScene(scene[CoordGrid(2398, 5636, 0)])
     access.delay(2)
     access.forcedWalk(scene[TEMPLE_ARRIVAL_END], crossTiles = 8) { elapsed ->
         when (elapsed) {
@@ -301,7 +301,6 @@ private suspend fun Dialogue.templeArrival(
                     )
                 party.felix = felix
                 felix.spotanim("spotanim.tote_teleport")
-                felix.walkScene(scene[CoordGrid(2399, 5637, 0)])
                 val cordelia =
                     quest.spawnArrivalNpc(
                         player,
@@ -310,7 +309,6 @@ private suspend fun Dialogue.templeArrival(
                     )
                 party.cordelia = cordelia
                 cordelia.spotanim("spotanim.tote_teleport")
-                cordelia.walkScene(scene[CoordGrid(2400, 5637, 0)])
                 access.soundSynth("synth.quick_teleport")
             }
             4 -> {
@@ -322,8 +320,10 @@ private suspend fun Dialogue.templeArrival(
                     )
                 party.tamara = tamara
                 tamara.spotanim("spotanim.tote_teleport")
-                tamara.walkScene(scene[CoordGrid(2398, 5637, 0)])
                 access.soundSynth("synth.quick_teleport")
+                party.felix?.walkScene(scene[CoordGrid(2399, 5635, 0)])
+                party.cordelia?.walkScene(scene[CoordGrid(2400, 5635, 0)])
+                tamara.walkScene(scene[CoordGrid(2398, 5635, 0)])
             }
         }
     }
@@ -381,7 +381,7 @@ private suspend fun Dialogue.templeArrival(
     party.tamara?.anim("seq.human_castsuperheatitem")
     party.tamara?.spotanim("spotanim.tote_locate_cast", height = 92)
     access.soundSynth("synth.teleportblock_cast", delay = 25)
-    access.delay(4)
+    access.delay(3)
     sceneTamara(568, "It seems we're deep below the sea, just south of Morytania!")
     scenePersten(567, "Fascinating...")
     scenePersten(567, "Come, let's look around.")
