@@ -39,7 +39,7 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
     private lateinit var queenType: NpcServerType
     private lateinit var flyingType: NpcServerType
 
-    private val transitioning = IdentityHashMap<Npc, Boolean>()
+    private val transitionUntil = IdentityHashMap<Npc, Int>()
     private val revertTokens = IdentityHashMap<Npc, Int>()
     private val combatTokens = IdentityHashMap<Npc, Int>()
 
@@ -145,12 +145,12 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
             deps.clearOwnedLocs(context.npc)
         }
         deps.extensionRegistry.register(EXT_PHASE_TWO_FINISH) { context ->
-            finishPhaseTwo(context.npc)
+            completeTransition(context.npc)
         }
     }
 
     private fun initQueen(npc: Npc) {
-        transitioning.remove(npc)
+        transitionUntil.remove(npc)
         revertTokens.remove(npc)
         combatTokens.remove(npc)
         npc.setHeadIcon(HEAD_ICON_SLOT, HEAD_ICON_GRAPHIC, HEAD_ICON_MAGIC_MISSILES)
@@ -158,19 +158,31 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
     }
 
     private fun forget(npc: Npc) {
-        transitioning.remove(npc)
+        transitionUntil.remove(npc)
         revertTokens.remove(npc)
         combatTokens.remove(npc)
     }
 
     private fun NpcHitEvents.Modify.onFirstFormHit() {
         if (!hit.isFromPlayer) return
-        if (transitioning[npc] == true) {
-            hit.damage = 0
+        val encounter = deps.encounter(npc)
+        val until = transitionUntil[npc]
+        if (until != null) {
+            if (deps.mapClock.cycle < until) {
+                hit.damage = 0
+                return
+            }
+            completeTransition(npc)
+        }
+        if (npc.visType.id != queenType.id) {
+            if (encounter.currentPhaseName != PHASE_SECOND) {
+                encounter.transitionTo(PHASE_SECOND, deps.mapClock.cycle)
+            }
             return
         }
-        val encounter = deps.encounter(npc)
-        if (encounter.currentPhaseName != PHASE_FIRST) return
+        if (encounter.currentPhaseName != PHASE_FIRST) {
+            encounter.transitionTo(PHASE_FIRST, deps.mapClock.cycle)
+        }
 
         val attacker = hit.sourceUid?.let { PlayerUid(it).resolve(deps.playerList) } ?: return
         bumpCombat(npc)
@@ -180,7 +192,8 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
         }
         if (npc.hitpoints <= 1 || damage >= npc.hitpoints) {
             hit.damage = max(npc.hitpoints - 1, 0)
-            transitioning[npc] = true
+            transitionUntil[npc] = deps.mapClock.cycle + PHASE_TWO_TOTAL_TICKS
+            deps.worldQueues.add(PHASE_TWO_TOTAL_TICKS) { completeTransition(npc) }
             deps.worldQueues.add(0) { deps.runAbility(npc, attacker, ABILITY_PHASE_TWO) }
         }
     }
@@ -355,8 +368,10 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
             .firstOrNull()
     }
 
-    private fun finishPhaseTwo(npc: Npc) {
-        transitioning.remove(npc)
+    private fun completeTransition(npc: Npc) {
+        if (transitionUntil.remove(npc) == null) return
+        if (!npc.isSlotAssigned || npc.hitpoints <= 0) return
+        if (npc.visType.id != flyingType.id) return
         npc.hitpoints = npc.baseHitpointsLvl
         npc.setHeadIcon(HEAD_ICON_SLOT, HEAD_ICON_GRAPHIC, HEAD_ICON_MELEE)
         startRevertTimer(npc)
@@ -376,7 +391,7 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
 
     private fun revertToFirst(npc: Npc) {
         revertTokens.remove(npc)
-        transitioning.remove(npc)
+        transitionUntil.remove(npc)
         deps.encounter(npc).transitionTo(PHASE_FIRST, deps.mapClock.cycle)
         npc.setHeadIcon(HEAD_ICON_SLOT, HEAD_ICON_GRAPHIC, HEAD_ICON_MAGIC_MISSILES)
         bumpCombat(npc)
@@ -397,7 +412,7 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
         deps.clearOwnedNpcs(npc)
         deps.clearOwnedLocs(npc)
         revertTokens.remove(npc)
-        transitioning.remove(npc)
+        transitionUntil.remove(npc)
         deps.encounter(npc).transitionTo(PHASE_FIRST, deps.mapClock.cycle)
         npc.copyCurrentStats(queenType)
         npc.setHeadIcon(HEAD_ICON_SLOT, HEAD_ICON_GRAPHIC, HEAD_ICON_MAGIC_MISSILES)
@@ -410,6 +425,7 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
         private const val NPC_WORKER = "npc.kalphite_worker_chamber"
 
         private const val PHASE_FIRST = "first"
+        private const val PHASE_SECOND = "second"
         private const val ABILITY_PHASE_TWO = "phase_two"
 
         private const val ATTACK_RATE = 4
@@ -430,6 +446,7 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
         private const val REVERT_TICKS = 2000
         private const val PHASE_TWO_DEATH_TICKS = 4
         private const val PHASE_TWO_EMERGE_TICKS = 13
+        private const val PHASE_TWO_TOTAL_TICKS = PHASE_TWO_DEATH_TICKS + PHASE_TWO_EMERGE_TICKS
 
         private const val HEAD_ICON_SLOT = 0
         private const val HEAD_ICON_GRAPHIC = 440

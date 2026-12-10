@@ -336,3 +336,30 @@ Each phase gets a commit and a short in-game verification note. Tests to add:
 3. Edge timers (20-minute revert, 5-minute combat reset) in the first pass:
    - A (recommended): yes, they are part of 1:1 behaviour.
    - B: defer until the core fight is verified.
+
+## Final status
+
+Implemented and live-verified on `feat/kalphite-queen`:
+
+- Rope entrances/exits, upper lair access and `::kq` teleport.
+- Two-form encounter: first-form lethal hit starts the scripted death,
+  4-tick death and 13-tick emerge, then second form at 255 HP.
+- A transition deadline clears the first-form damage gate even if the
+  scripted ability is interrupted, so the fight can never stick at 0 HP.
+- Generic boss combat now stops the attack loop once the npc reaches 0 HP.
+- Melee/magic/ranged selection, magic chain and ranged splash.
+- Kill count updates via OSRS varp 1516 (the cache dump has no gameval
+  symbol for it) and prints the OSRS message.
+- Tattered head is guaranteed on the 256th kill and delivered through
+  `invAddOrDrop`. No separate receipt varp is needed because the count
+  only reaches 256 once.
+- Drop table, remains and loot delivery confirmed in live play.
+- Modern music dbrows for the lair and surface cave (`Insect Queen`).
+- NPC pack overrides keep the queen and kalphite spawns on South facing
+  with wander 5, matching the captured spawns.
+- Debug commands: `::kq`, `::kqspawns`, `::kqinfo`, `::kqhp <hp>`,
+  `::kqkc <kills>`, `::kqreset`.
+
+Deferred: Dorgesh-Kaan tunnel, 86-agility crevice, ironman copied-region
+instance. The 20-minute revert and 5-minute combat reset are implemented
+with world queues; they were not waited out end-to-end in the live test.
