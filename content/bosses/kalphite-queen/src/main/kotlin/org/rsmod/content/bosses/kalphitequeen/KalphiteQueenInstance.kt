@@ -28,6 +28,8 @@ constructor(
     fun session(player: Player): InstanceSession? =
         manager.sessionForPlayer(player)?.takeIf { it.key == KEY }
 
+    fun instanceOccupants(): Int = manager.sessionsForKey(KEY).sumOf { it.occupants.size }
+
     suspend fun enter(access: ProtectedAccess): Boolean =
         with(access) {
             if (session(player) != null) {
@@ -71,7 +73,7 @@ constructor(
         }
 
     companion object {
-        private const val KEY = "kalphite_queen_ironman"
+        internal const val KEY = "kalphite_queen_ironman"
         private const val REGION = 13972
 
         private val SPEC =

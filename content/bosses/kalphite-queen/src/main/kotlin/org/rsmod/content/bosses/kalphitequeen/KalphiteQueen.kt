@@ -543,7 +543,7 @@ class KalphiteQueen @Inject constructor(deps: BossDeps) : BossPluginScript(deps)
         private const val RESET_TICKS = 500
         private const val REVERT_TICKS = 2000
         private const val DEBUG_TIMER_TICKS = 10
-        private const val DEBUG_ZONE_RADIUS = 2
+        private const val DEBUG_ZONE_RADIUS = 6
         private const val PHASE_TWO_DEATH_TICKS = 4
         private const val PHASE_TWO_EMERGE_TICKS = 13
         private const val PHASE_TWO_TOTAL_TICKS = PHASE_TWO_DEATH_TICKS + PHASE_TWO_EMERGE_TICKS
