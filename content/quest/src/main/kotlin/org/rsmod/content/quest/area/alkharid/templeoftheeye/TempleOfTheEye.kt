@@ -2,6 +2,7 @@ package org.rsmod.content.quest.area.alkharid.templeoftheeye
 
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
+import dev.openrune.types.MoveRestrict
 import dev.openrune.types.NpcMode
 import dev.openrune.types.aconverted.SpotanimType
 import jakarta.inject.Inject
@@ -17,6 +18,7 @@ import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.output.soundSynth
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.scene.SceneSession
+import org.rsmod.api.player.stat.statAdvance
 import org.rsmod.api.player.stat.statBase
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.player.vars.boolVarBit
@@ -723,7 +725,7 @@ constructor(
         val tile = tutorialCoords(player, Tutorial.TILE)
         val barrier = tutorialCoords(player, Tutorial.BARRIER)
         when {
-            stage >= Tutorial.CHARGE_BARRIER -> {
+            stage >= Tutorial.FINAL_GUARDIAN -> {
                 replaceTutorialLoc(
                     tile,
                     Tutorial.TIER2_TILE,
@@ -741,9 +743,13 @@ constructor(
                     Tutorial.BARRIER_NPC_TIER2,
                     barrier,
                     track = true,
+                )?.showTutorialHealth(
+                    Tutorial.BARRIER_HITPOINTS,
+                    Tutorial.BARRIER_HITPOINTS,
+                    large = true,
                 )
             }
-            stage >= Tutorial.REPLACE_BARRIER -> {
+            stage >= Tutorial.CELL_PLACED -> {
                 replaceTutorialLoc(
                     tile,
                     Tutorial.TIER1_TILE,
@@ -761,6 +767,10 @@ constructor(
                     Tutorial.BARRIER_NPC_TIER1,
                     barrier,
                     track = true,
+                )?.showTutorialHealth(
+                    Tutorial.BARRIER_HITPOINTS,
+                    Tutorial.BARRIER_HITPOINTS,
+                    large = true,
                 )
             }
             else -> {
@@ -792,28 +802,25 @@ constructor(
         ) {
             closeWaterPortal(player)
         }
-        if (stage >= Tutorial.SECOND_GUARDIAN) {
-            spawnTutorialGuardian(
-                player,
-                Tutorial.WEAK_ELEMENTAL,
-                Tutorial.ELEMENTAL_PILE_TILE,
-                "varbit.tote_rift_tutorial_air_guardian_made",
-            )
-            spawnTutorialGuardian(
-                player,
-                Tutorial.WEAK_CATALYTIC,
-                Tutorial.CATALYTIC_PILE_TILE,
-                "varbit.tote_rift_tutorial_mind_guardian_made",
-            )
-        }
-        if (stage >= Tutorial.TALISMAN_RETURN) {
-            spawnTutorialGuardian(
-                player,
-                Tutorial.MEDIUM_ELEMENTAL,
-                Tutorial.ELEMENTAL_PILE_TILE,
-                "varbit.tote_rift_tutorial_tier2_guardian_made",
-            )
-        }
+        spawnTutorialGuardian(
+            player,
+            Tutorial.WEAK_ELEMENTAL,
+            Tutorial.ELEMENTAL_POST,
+            "varbit.tote_rift_tutorial_air_guardian_made",
+        )
+        spawnTutorialGuardian(
+            player,
+            Tutorial.WEAK_CATALYTIC,
+            Tutorial.CATALYTIC_POST,
+            "varbit.tote_rift_tutorial_mind_guardian_made",
+        )
+        spawnTutorialGuardian(
+            player,
+            Tutorial.MEDIUM_ELEMENTAL,
+            Tutorial.ELEMENTAL_POST,
+            "varbit.tote_rift_tutorial_tier2_guardian_made",
+        )
+        restoreTutorialCreatures(player)
     }
 
     private fun spawnTutorialGuardian(
@@ -833,6 +840,66 @@ constructor(
             track = true,
             spawnDirection = Direction.South,
         )
+    }
+
+    internal fun findSceneNpcs(player: Player, types: Set<String>): List<Npc> =
+        npcRepo
+            .findAll(ZoneKey.from(player.coords), SCENE_NPC_VIEW_DISTANCE)
+            .filter { it.visType.internalName in types }
+            .toList()
+
+    internal fun restoreTutorialCreatures(player: Player) {
+        removeTutorialCreatures(player)
+        when (TutorialRules.creatureTier(tutorialStage(player))) {
+            0 -> spawnInitialLeech(player)
+            1 -> spawnCreatureGroup(player, Tutorial.ABYSSAL_LEECH)
+            2 -> spawnCreatureGroup(player, Tutorial.ABYSSAL_WALKER)
+            3 -> spawnCreatureGroup(player, Tutorial.ABYSSAL_PYRAMID)
+        }
+    }
+
+    private fun removeTutorialCreatures(player: Player) {
+        for (npc in findSceneNpcs(player, Tutorial.CREATURE_TYPES)) {
+            removeSceneNpc(npc)
+        }
+    }
+
+    private fun spawnCreatureGroup(player: Player, type: String) {
+        for (x in CREATURE_SPAWN_X) {
+            val coords = tutorialCoords(player, CoordGrid(x, CREATURE_SPAWN_Z, 0))
+            spawnTutorialCreature(player, type, coords)
+        }
+    }
+
+    private fun spawnInitialLeech(player: Player) {
+        val start = tutorialCoords(player, INITIAL_CREATURE_SPAWN)
+        val waypoints =
+            (INITIAL_CREATURE_SPAWN.z - 1 downTo CREATURE_SPAWN_Z).map { z ->
+                tutorialCoords(player, CoordGrid(INITIAL_CREATURE_SPAWN.x, z, 0))
+            }
+        spawnTutorialCreature(player, Tutorial.ABYSSAL_LEECH, start, waypoints)
+    }
+
+    private fun spawnTutorialCreature(
+        player: Player,
+        type: String,
+        coords: CoordGrid,
+        waypoints: List<CoordGrid> = emptyList(),
+    ): Npc {
+        val npc = Npc(type, coords)
+        npc.mode = NpcMode.None
+        npc.ignoreCombatInteractions = true
+        npc.moveRestrict = MoveRestrict.PassThru
+        npc.respawns = false
+        npcRepo.add(npc, SCENE_NPC_LIFESPAN)
+        trackSceneActor(player, npc)
+        if (waypoints.isEmpty()) {
+            npc.movementLocked = true
+        } else {
+            npc.movementLocked = false
+            npc.walk(waypoints)
+        }
+        return npc
     }
 
     public fun isTutorial(player: Player): Boolean =
@@ -1010,6 +1077,7 @@ constructor(
         )
         PathingEntityCommon.telejump(player, collision, returnCoords)
         player.attr.remove(TUTORIAL_RETURN_COORD)
+        restoreTutorialLocs(player)
         if (tutorialStage(player) == Tutorial.MORE_POWER) {
             tutorialHintNpc(player, "npc.tote_great_guardian")
         } else {
@@ -1025,6 +1093,12 @@ constructor(
         val altar = altarRune.removePrefix("obj.").removeSuffix("rune")
         when (altar) {
             "mind" -> {
+                player.statAdvance(
+                    "stat.runecrafting",
+                    Tutorial.XP_MIND_ALTAR_ESSENCE * essence,
+                    rate = 1.0,
+                    globalRate = 1.0,
+                )
                 player.invAdd(player.inv, Tutorial.CATALYTIC_STONE, essence)
                 chargeTutorialCell(
                     player,
@@ -1033,6 +1107,12 @@ constructor(
                 )
             }
             "water" -> {
+                player.statAdvance(
+                    "stat.runecrafting",
+                    Tutorial.XP_WATER_ALTAR_ESSENCE * essence,
+                    rate = 1.0,
+                    globalRate = 1.0,
+                )
                 player.invAdd(player.inv, Tutorial.ELEMENTAL_STONE, essence)
                 chargeTutorialCell(
                     player,
@@ -1294,6 +1374,9 @@ constructor(
         val TUTORIAL_RIFT = CoordGrid(2460, 5750, 0)
         val TUTORIAL_RIFT_TUBES =
             listOf(CoordGrid(2461, 5748, 0), CoordGrid(2462, 5748, 0), CoordGrid(2463, 5748, 0))
+        val INITIAL_CREATURE_SPAWN = CoordGrid(2463, 5746, 0)
+        val CREATURE_SPAWN_X = listOf(2462, 2464)
+        const val CREATURE_SPAWN_Z = 5739
         val ACTOR_TYPES =
             setOf(
                 "npc.tote_persten_temple",

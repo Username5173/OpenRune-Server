@@ -68,14 +68,20 @@ Decisions recorded 2026-11-23:
   energy/fragment/workbench loop, the Mind and Water altars, the talisman return, the medium cell
   barrier upgrade and the Great Guardian finale. State lives in `varbit.tote_rift_tutorial`
   (`13759`) with the sub-step varbits for the guardians/workbench/barrier chat; the tutorial scene
-  is restored on login (tile, barrier, portals and assembled guardians). Remaining minor gaps: the
-  tutorial's extra ~4,210 Runecraft XP is not granted; the medium-pouch "already acquired" check
-  covers the inventory, not the bank; and the Abyss's skull/prayer-entry effects beyond the prayer
-  drain are not implemented. The tower, arrival, stage-100 temple, vision, rift and tutorial
-  scenes run in a packed private scene montage decoded from the capture, including both vision
-  destination levels and the tutorial window, with the quest scene exit anchor persisted across
-  logout. Evidence: the wiki transcripts, `temple_of_the_eye.txt` in the quest captures directory,
-  and the 2026-12-10 live tutorial transcript.
+  is restored on login (tile, barrier, portals, assembled guardians and the current creature
+  wave). The fixed 4,210 tutorial Runecraft XP is granted at the capture's milestones (30 barrier,
+  30 per weak guardian, 46 per Mind essence, 30 recharge, 750 per Great Guardian power, 50 per
+  Water essence, 100 medium guardian, 110 medium barrier, 1,650 final power) and the normal altar
+  craft XP is suppressed inside the tutorial. Abyssal creatures escalate with the scene rebuilds
+  (one leech, then two leeches, then two walkers, then two guardians), fight the guardians and
+  damage the barrier. Remaining minor gaps: the medium-pouch "already acquired" check covers the
+  inventory, not the bank; and the Abyss's skull/prayer-entry effects beyond the prayer drain are
+  not implemented. The tower, arrival, stage-100 temple, vision, rift and tutorial scenes run in
+  a packed private scene montage decoded from the capture, including both vision destination
+  levels and the tutorial window, with the quest scene exit anchor persisted across logout.
+  Evidence: the wiki transcripts, `temple_of_the_eye.txt` in the quest captures directory, and the
+  2026-12-10 live tutorial transcript (login restore at stages 35/60/80/100, +110 and +1,650
+  Runecraft deltas, +500 for ten Water essence, creature tiers and altar-return scene restore).
   Latest capture pass (2026-11-26): private-window transitions reopen the orbs interface and re-sync
   `4716`/`4717`/`4722` against the live map clock, so the HUD and regen timers survive the scene
   rebuild. Pending logout now cancels a suspended dialogue and skips the scene rebuild, so logging

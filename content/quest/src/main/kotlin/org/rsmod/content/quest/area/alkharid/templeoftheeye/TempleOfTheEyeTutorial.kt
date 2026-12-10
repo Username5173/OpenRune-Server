@@ -13,6 +13,7 @@ import org.rsmod.api.player.events.skilling.SkillingActionContext
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.output.soundSynth
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.stat.statAdvance
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.script.onEvent
@@ -52,6 +53,18 @@ internal object Tutorial {
 
     const val POWER_STONES = 5
     const val FRAGMENTS_FOR_WORKBENCH = 5
+    const val BARRIER_HITPOINTS = 50
+
+    const val XP_BARRIER = 30.0
+    const val XP_BARRIER_RECHARGE = 30.0
+    const val XP_MEDIUM_BARRIER = 110.0
+    const val XP_GUARDIAN = 30.0
+    const val XP_MEDIUM_GUARDIAN = 100.0
+    const val XP_GUARDIAN_CRAFTING = 80.0
+    const val XP_MIND_ALTAR_ESSENCE = 46.0
+    const val XP_WATER_ALTAR_ESSENCE = 50.0
+    const val XP_POWER = 750.0
+    const val XP_FINAL_POWER = 1650.0
 
     const val WEAK_CELL = "obj.gotr_cell_tier1"
     const val UNCHARGED_CELL = "obj.gotr_cell_uncharged"
@@ -83,11 +96,14 @@ internal object Tutorial {
     const val BARRIER_NPC_TIER1 = "npc.gotr_barrier_npc_tier1_large"
     const val BARRIER_NPC_TIER2 = "npc.gotr_barrier_npc_tier2_large"
     const val ABYSSAL_LEECH = "npc.gotr_abyssal_leech"
+    const val ABYSSAL_WALKER = "npc.gotr_abyssal_walker"
     const val ABYSSAL_PYRAMID = "npc.gotr_abyssal_pyramid"
 
     val TILE = CoordGrid(2463, 5734, 0)
     val ARRIVAL = CoordGrid(2463, 5733, 0)
     val BARRIER = CoordGrid(2462, 5735, 0)
+    val ELEMENTAL_POST = CoordGrid(2465, 5738, 0)
+    val CATALYTIC_POST = CoordGrid(2458, 5737, 0)
     val ELEMENTAL_PILE_TILE = CoordGrid(2466, 5714, 0)
     val CATALYTIC_PILE_TILE = CoordGrid(2459, 5714, 0)
     val MINING_ROCK_TILE = CoordGrid(2449, 5714, 0)
@@ -100,13 +116,8 @@ internal object Tutorial {
     val WATER_ARRIVAL = CoordGrid(2726, 4832, 0)
     val REAL_TEMPLE_ARRIVAL = CoordGrid(2398, 5669, 0)
 
-    val ABYSSAL_CREATURES =
-        listOf(
-            ABYSSAL_LEECH to CoordGrid(2460, 5738, 0),
-            ABYSSAL_LEECH to CoordGrid(2465, 5738, 0),
-            ABYSSAL_PYRAMID to CoordGrid(2462, 5739, 0),
-            ABYSSAL_PYRAMID to CoordGrid(2464, 5739, 0),
-        )
+    val CREATURE_TYPES = setOf(ABYSSAL_LEECH, ABYSSAL_WALKER, ABYSSAL_PYRAMID)
+    val GUARDIAN_TYPES = setOf(WEAK_ELEMENTAL, WEAK_CATALYTIC, MEDIUM_ELEMENTAL)
 }
 
 internal object TutorialRules {
@@ -131,6 +142,15 @@ internal object TutorialRules {
 
     fun stonesAfterPower(stones: Int): Int =
         (stones - Tutorial.POWER_STONES).coerceAtLeast(0)
+
+    fun creatureTier(stage: Int): Int =
+        when {
+            stage >= Tutorial.CHARGE_BARRIER -> 3
+            stage >= Tutorial.MORE_POWER -> 2
+            stage >= Tutorial.SHOW_ESSENCE -> 1
+            stage >= Tutorial.MORE_CREATURES -> 0
+            else -> -1
+        }
 }
 
 internal suspend fun Dialogue.tutorialFelixDialogue(quest: TempleOfTheEye) {
@@ -528,6 +548,12 @@ private suspend fun Dialogue.tutorialPowerGuardian(quest: TempleOfTheEye, stone:
     if (access.invDel(access.inv, stone, Tutorial.POWER_STONES).failure) {
         return
     }
+    player.statAdvance(
+        "stat.runecrafting",
+        Tutorial.XP_POWER,
+        rate = 1.0,
+        globalRate = 1.0,
+    )
     greatGuardian(neutral, "Human, the stones have fueled me, but more are needed.")
     if (stone == Tutorial.CATALYTIC_STONE) {
         chatPlayer(neutral, "The guardian still needs more energy!")
@@ -560,6 +586,12 @@ private suspend fun Dialogue.tutorialCloseRift(quest: TempleOfTheEye) {
     if (access.invDel(access.inv, Tutorial.ELEMENTAL_STONE, Tutorial.POWER_STONES).failure) {
         return
     }
+    player.statAdvance(
+        "stat.runecrafting",
+        Tutorial.XP_FINAL_POWER,
+        rate = 1.0,
+        globalRate = 1.0,
+    )
     quest.setTutorialStage(player, Tutorial.COMPLETE)
     quest.tutorialClearHint(player)
     greatGuardian(neutral, "Humans, I now have the power to close the rift. Brace yourselves!")
@@ -667,6 +699,12 @@ constructor(private val quest: TempleOfTheEye, private val locs: LocRepository) 
         if (product.item != Tutorial.FRAGMENT || !quest.isTutorial(player)) {
             return
         }
+        player.statAdvance(
+            "stat.mining",
+            FRAGMENT_MINING_XP * product.count,
+            rate = 1.0,
+            globalRate = 1.0,
+        )
         if (player.inv.count(Tutorial.FRAGMENT) >= Tutorial.FRAGMENTS_FOR_WORKBENCH) {
             player.mes(
                 "I think I have enough fragments. I should speak to Felix about what to do with " +
@@ -760,15 +798,33 @@ constructor(private val quest: TempleOfTheEye, private val locs: LocRepository) 
         anim("seq.human_pickupfloor")
         when (expectedStage) {
             Tutorial.CELL_TO_TAMARA -> {
+                player.statAdvance(
+                    "stat.runecrafting",
+                    Tutorial.XP_BARRIER,
+                    rate = 1.0,
+                    globalRate = 1.0,
+                )
                 quest.setTutorialStage(player, Tutorial.CELL_PLACED)
                 startDialogue { tutorialBarrierDialogue() }
             }
             Tutorial.REPLACE_BARRIER -> {
+                player.statAdvance(
+                    "stat.runecrafting",
+                    Tutorial.XP_BARRIER_RECHARGE,
+                    rate = 1.0,
+                    globalRate = 1.0,
+                )
                 mes("The weak cell is consumed as it <col=ff0000>recharges</col> the barrier.")
                 quest.setTutorialStage(player, Tutorial.POWER_GUARDIAN)
                 quest.tutorialHintNpc(player, "npc.tote_great_guardian")
             }
             Tutorial.CHARGE_BARRIER -> {
+                player.statAdvance(
+                    "stat.runecrafting",
+                    Tutorial.XP_MEDIUM_BARRIER,
+                    rate = 1.0,
+                    globalRate = 1.0,
+                )
                 mes("The medium cell is consumed as it <col=ff0000>strengthens</col> the barrier.")
                 quest.setTutorialStage(player, Tutorial.FINAL_GUARDIAN)
                 startDialogue { tutorialBarrierUpgradeDialogue() }
@@ -896,12 +952,7 @@ constructor(private val quest: TempleOfTheEye, private val locs: LocRepository) 
             )
         npc?.anim("seq.rift_guardian_spawn")
         delay(1)
-        val post =
-            when {
-                catalytic -> CoordGrid(2458, 5737, 0)
-                tier == 2 -> CoordGrid(2464, 5740, 0)
-                else -> CoordGrid(2465, 5739, 0)
-            }
+        val post = if (catalytic) Tutorial.CATALYTIC_POST else Tutorial.ELEMENTAL_POST
         val mappedPost = quest.tutorialCoords(player, post)
         if (npc != null) {
             npc.movementLocked = false
@@ -913,6 +964,18 @@ constructor(private val quest: TempleOfTheEye, private val locs: LocRepository) 
                 "essence. A Guardian comes to life."
         )
         soundSynth(SynthType(GUARDIAN_ALIVE_SOUND))
+        player.statAdvance(
+            "stat.crafting",
+            Tutorial.XP_GUARDIAN_CRAFTING,
+            rate = 1.0,
+            globalRate = 1.0,
+        )
+        player.statAdvance(
+            "stat.runecrafting",
+            if (tier == 2) Tutorial.XP_MEDIUM_GUARDIAN else Tutorial.XP_GUARDIAN,
+            rate = 1.0,
+            globalRate = 1.0,
+        )
         delay(1)
         addPile(coords, pileType)
         if (stage == Tutorial.FIRST_GUARDIAN) {
@@ -990,11 +1053,7 @@ constructor(private val quest: TempleOfTheEye, private val locs: LocRepository) 
     }
 
     private fun ProtectedAccess.spawnCreatures() {
-        for ((type, source) in Tutorial.ABYSSAL_CREATURES) {
-            val coords = quest.tutorialCoords(player, source)
-            val npc = quest.spawnTutorialNpc(player, type, coords)
-            npc?.ignoreCombatInteractions = true
-        }
+        quest.restoreTutorialCreatures(player)
     }
 
     private fun ProtectedAccess.replaceGroundDecor(coords: CoordGrid, type: String) {
@@ -1017,16 +1076,11 @@ constructor(private val quest: TempleOfTheEye, private val locs: LocRepository) 
                 ?: quest.findSceneNpc(player, Tutorial.BARRIER_NPC_TIER1)
         existing?.let { quest.removeSceneNpc(it) }
         val npc = quest.spawnTutorialNpc(player, type, coords) ?: return
-        showHealth(npc, BARRIER_HITPOINTS, BARRIER_HITPOINTS)
-    }
-
-    private fun showHealth(npc: Npc, hp: Int, max: Int) {
-        val type =
-            checkNotNull(
-                ServerCacheManager.getHealthBar("headbar.health_50".asRSCM(RSCMType.HEADBAR))
-            )
-        val fill = (hp * type.segments / max.coerceAtLeast(1)).coerceIn(0, type.segments)
-        npc.showHeadbar(Headbar.fromNoSource(type.id, type.id, fill, fill, 0, 0))
+        npc.showTutorialHealth(
+            Tutorial.BARRIER_HITPOINTS,
+            Tutorial.BARRIER_HITPOINTS,
+            large = true,
+        )
     }
 
     private fun ProtectedAccess.removePile(coords: CoordGrid, type: String) {
@@ -1045,8 +1099,16 @@ constructor(private val quest: TempleOfTheEye, private val locs: LocRepository) 
         const val GUARDIAN_SCRAPE_SOUND = 942
         const val GUARDIAN_CHISEL_SOUND = 2586
         const val GUARDIAN_ALIVE_SOUND = 956
-        const val BARRIER_HITPOINTS = 50
+        const val FRAGMENT_MINING_XP = 5.0
     }
+}
+
+internal fun Npc.showTutorialHealth(hp: Int, max: Int, large: Boolean = false) {
+    val bar = if (large) "headbar.health_50" else "headbar.health_30"
+    val type = checkNotNull(ServerCacheManager.getHealthBar(bar.asRSCM(RSCMType.HEADBAR)))
+    val fill = (hp * type.segments / max.coerceAtLeast(1)).coerceIn(0, type.segments)
+    hitpoints = hp.coerceAtLeast(0)
+    showHeadbar(Headbar.fromNoSource(type.id, type.id, fill, fill, 0, 0))
 }
 
 internal class TempleOfTheEyeTutorialScript

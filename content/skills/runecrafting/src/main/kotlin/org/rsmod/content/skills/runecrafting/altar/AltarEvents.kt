@@ -14,6 +14,7 @@ import org.rsmod.api.script.onOpLocU
 import org.rsmod.api.script.onPlayerLogin
 import org.rsmod.api.stats.xpmod.XpModifiers
 import org.rsmod.api.table.runecrafting.RunecraftingAltarsRow
+import org.rsmod.content.quest.area.alkharid.templeoftheeye.TempleOfTheEye
 import org.rsmod.content.skills.runecrafting.RunecraftAltarExitEvent
 import org.rsmod.content.skills.runecrafting.action.RunecraftAction.craftOurania
 import org.rsmod.content.skills.runecrafting.action.RunecraftAction.craftRune
@@ -23,6 +24,7 @@ import org.rsmod.plugin.scripts.ScriptContext
 
 class AltarEvents @Inject constructor(
     private val xpMods: XpModifiers,
+    private val temple: TempleOfTheEye,
 ) : PluginScript() {
     override fun ScriptContext.startup() {
         val altars = RunecraftingAltarsRow.all()
@@ -147,7 +149,11 @@ class AltarEvents @Inject constructor(
         onOpLoc1(altar.altarObject.internalName) {
             val rune = altar.rune.output.internalName
             val before = inv.count(rune)
-            craftRune(altar.rune, xpMods)
+            craftRune(
+                altar.rune,
+                xpMods,
+                grantExperience = !temple.isTutorial(player),
+            )
             if (kourendCraftedVarbit != null && inv.count(rune) > before) {
                 VarPlayerIntMapSetter.set(player, kourendCraftedVarbit, 1)
             }

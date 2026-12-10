@@ -33,4 +33,35 @@ class TempleOfTheEyeTutorialRulesTest {
         assertEquals(Tutorial.WEAK_CELL, TutorialRules.cellItem(1))
         assertEquals(Tutorial.MEDIUM_CELL, TutorialRules.cellItem(2))
     }
+
+    @Test
+    fun `tutorial runecraft experience totals the osrs 4210`() {
+        val xp =
+            Tutorial.XP_BARRIER +
+                Tutorial.XP_GUARDIAN * 2 +
+                Tutorial.XP_MIND_ALTAR_ESSENCE * 5 +
+                Tutorial.XP_BARRIER_RECHARGE +
+                Tutorial.XP_POWER +
+                Tutorial.XP_WATER_ALTAR_ESSENCE * 5 +
+                Tutorial.XP_POWER +
+                Tutorial.XP_MEDIUM_GUARDIAN +
+                Tutorial.XP_WATER_ALTAR_ESSENCE * 5 +
+                Tutorial.XP_MEDIUM_BARRIER +
+                Tutorial.XP_FINAL_POWER
+        assertEquals(4_210.0, xp)
+    }
+
+    @Test
+    fun `abyssal creatures escalate with the tutorial stage`() {
+        assertEquals(-1, TutorialRules.creatureTier(Tutorial.CELL_PLACED))
+        assertEquals(0, TutorialRules.creatureTier(Tutorial.MORE_CREATURES))
+        assertEquals(0, TutorialRules.creatureTier(Tutorial.SEE_FELIX))
+        assertEquals(0, TutorialRules.creatureTier(Tutorial.RUNIC_ENERGY))
+        assertEquals(1, TutorialRules.creatureTier(Tutorial.SHOW_ESSENCE))
+        assertEquals(1, TutorialRules.creatureTier(Tutorial.WATER_PORTAL))
+        assertEquals(2, TutorialRules.creatureTier(Tutorial.MORE_POWER))
+        assertEquals(2, TutorialRules.creatureTier(Tutorial.TALISMAN_RETURN))
+        assertEquals(3, TutorialRules.creatureTier(Tutorial.CHARGE_BARRIER))
+        assertEquals(3, TutorialRules.creatureTier(Tutorial.CLOSE_RIFT))
+    }
 }

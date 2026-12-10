@@ -49,6 +49,7 @@ object RunecraftAction {
         rune: RunecraftingRunesRow,
         xpMods: XpModifiers,
         ouraniaAltar: Boolean = false,
+        grantExperience: Boolean = true,
     ) {
         if (!canCraftRune(rune)) {
             return
@@ -70,7 +71,7 @@ object RunecraftAction {
             return
         }
 
-        craftStandardEssence(rune, xpMods, validEssence, ouraniaAltar)
+        craftStandardEssence(rune, xpMods, validEssence, ouraniaAltar, grantExperience)
     }
 
     private suspend fun ProtectedAccess.craftDaeyaltEssence(
@@ -110,6 +111,7 @@ object RunecraftAction {
         xpMods: XpModifiers,
         validEssence: Set<String>,
         ouraniaAltar: Boolean,
+        grantExperience: Boolean,
     ) {
         val runeEssCount = if (RUNE_ESSENCE in validEssence) inv.count(RUNE_ESSENCE) else 0
         val pureEssCount = if (PURE_ESSENCE in validEssence) inv.count(PURE_ESSENCE) else 0
@@ -171,6 +173,7 @@ object RunecraftAction {
             xpMods,
             ouraniaAltar,
             produced,
+            grantExperience,
         )
         if (guardianEssCount > 0) {
             publish(
@@ -192,6 +195,7 @@ object RunecraftAction {
         xpMods: XpModifiers,
         ouraniaAltar: Boolean,
         producedRunes: Int? = null,
+        grantExperience: Boolean = true,
     ) {
         val level = player.baseRunecraftingLvl
         val baseMultiplier = getBonusMultiplier(rune.output.internalName, level).toInt()
@@ -211,7 +215,9 @@ object RunecraftAction {
         }
 
         invAdd(inv, rune.output.internalName, totalRunes)
-        advanceRunecraftingXp(xp, xpMods)
+        if (grantExperience) {
+            advanceRunecraftingXp(xp, xpMods)
+        }
     }
 
     private suspend fun ProtectedAccess.canCraftRune(rune: RunecraftingRunesRow): Boolean {
