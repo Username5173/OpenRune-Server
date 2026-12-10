@@ -1,6 +1,8 @@
 package org.rsmod.content.bosses.kalphitequeen
 
 import dev.openrune.ServerCacheManager
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
 import dev.or2.central.account.Rights
 import jakarta.inject.Inject
 import org.rsmod.api.bosses.runtime.BossDeps
@@ -10,6 +12,7 @@ import org.rsmod.api.player.hook.TeleportType
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.protect.ProtectedAccessLauncher
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
+import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.repo.npc.NpcRepository
 import org.rsmod.api.script.onCommand
 import org.rsmod.game.cheat.Cheat
@@ -23,8 +26,10 @@ class KalphiteQueenDebug
 @Inject
 constructor(
     private val npcRepo: NpcRepository,
+    private val locRepo: LocRepository,
     private val protectedAccess: ProtectedAccessLauncher,
     private val deps: BossDeps,
+    private val instance: KalphiteQueenInstance,
 ) : PluginScript() {
 
     override fun ScriptContext.startup() {
@@ -60,7 +65,49 @@ constructor(
             invalidArgs = "Use as ::kqkc <kills>"
             cheat(::setKillcount)
         }
+        onCommand("kqinstance") {
+            desc = "Enter or leave the ironman Kalphite Queen instance"
+            requiredRights = Rights.ADMINISTRATOR
+            cheat(::toggleInstance)
+        }
+        onCommand("kqrope") {
+            desc = "Attach a rope to the chamber entrance for instance testing"
+            requiredRights = Rights.ADMINISTRATOR
+            cheat(::attachRope)
+        }
     }
+
+    private fun attachRope(cheat: Cheat) =
+        with(cheat) {
+            val coords = CoordGrid(3509, 9497, 2)
+            val entrance =
+                ServerCacheManager.getObject(CHAMBER_ENTRANCE.asRSCM(RSCMType.LOC))
+                    ?: return@with
+            val withRope =
+                ServerCacheManager.getObject(CHAMBER_ENTRANCE_WITH_ROPE.asRSCM(RSCMType.LOC))
+                    ?: return@with
+            val locs = locRepo.findAll(coords).toList()
+            if (locs.any { it.id == withRope.id }) {
+                player.mes("The chamber entrance already has a rope.")
+                return@with
+            }
+            val loc = locs.firstOrNull { it.id == entrance.id } ?: return@with
+            locRepo.del(loc, ROPE_DURATION)
+            locRepo.add(loc.coords, CHAMBER_ENTRANCE_WITH_ROPE, ROPE_DURATION, loc.angle, loc.shape)
+            VarPlayerIntMapSetter.set(player, ROPE_VARBIT, 1)
+            player.mes("Attached a rope to the chamber entrance.")
+        }
+
+    private fun toggleInstance(cheat: Cheat) =
+        with(cheat) {
+            protectedAccess.launch(player) {
+                if (instance.session(player) != null) {
+                    instance.leave(this)
+                } else {
+                    instance.enter(this)
+                }
+            }
+        }
 
     private fun setKillcount(cheat: Cheat) =
         with(cheat) {
@@ -144,6 +191,10 @@ constructor(
     private companion object {
         private const val SPAWN_RADIUS = 15
         private const val SPAWN_ZONE_RADIUS = 2
+        private const val CHAMBER_ENTRANCE = "loc.kalphite_chamber_entrance_update"
+        private const val CHAMBER_ENTRANCE_WITH_ROPE = "loc.kalphite_chamber_entrance_withrope"
+        private const val ROPE_VARBIT = "varbit.kalphite_chamber_entrance_rope"
+        private const val ROPE_DURATION = 5000
         private val KQ_LANDING = CoordGrid(3508, 9493, 0)
     }
 }
