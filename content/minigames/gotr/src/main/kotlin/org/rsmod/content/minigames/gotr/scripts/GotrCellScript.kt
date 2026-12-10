@@ -13,31 +13,74 @@ import org.rsmod.content.minigames.gotr.GotrDefence
 import org.rsmod.content.minigames.gotr.GotrDefenceRules
 import org.rsmod.content.minigames.gotr.GotrGame
 import org.rsmod.content.minigames.gotr.GotrPhase
+import org.rsmod.content.quest.area.alkharid.templeoftheeye.TempleOfTheEye
+import org.rsmod.content.quest.area.alkharid.templeoftheeye.TempleOfTheEyeTutorial
 import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
 internal class GotrCellScript
 @Inject
-constructor(private val game: GotrGame, private val defence: GotrDefence) : PluginScript() {
+constructor(
+    private val game: GotrGame,
+    private val defence: GotrDefence,
+    private val temple: TempleOfTheEye,
+    private val tutorial: TempleOfTheEyeTutorial,
+) : PluginScript() {
     override fun ScriptContext.startup() {
         onOpLoc1(UNCHARGED_TABLE) { takeUncharged(10) }
         onOpLoc2(UNCHARGED_TABLE) { takeUncharged(1) }
-        onOpLoc1(WEAK_TABLE) { takeWeak() }
+        onOpLoc1(WEAK_TABLE) {
+            if (temple.isTutorial(player)) {
+                tutorial.takeWeakCell(this)
+            } else {
+                takeWeak()
+            }
+        }
         onOpLoc2(WEAK_TABLE) { takeChisel() }
 
         for (tile in TILES) {
-            onOpLoc1(tile) { useTile(it.loc.coords) }
+            onOpLoc1(tile) {
+                if (temple.isTutorial(player)) {
+                    tutorial.placeCell(this, it.loc.coords)
+                } else {
+                    useTile(it.loc.coords)
+                }
+            }
             for (cell in GotrDefenceRules.CELLS + UNCHARGED) {
-                onOpLocU(tile, cell) { useTile(it.loc.coords, cell) }
+                onOpLocU(tile, cell) {
+                    if (temple.isTutorial(player)) {
+                        tutorial.placeCell(this, it.loc.coords, cell)
+                    } else {
+                        useTile(it.loc.coords, cell)
+                    }
+                }
             }
             onOpLocU(tile, FRAGMENT) { useTile(it.loc.coords) }
         }
         for ((station, catalytic) in GUARDIAN_STATIONS) {
-            onOpLoc1(station) { assemble(it.loc.coords, catalytic) }
-            onOpLocU(station, CHISEL) { assemble(it.loc.coords, catalytic) }
+            onOpLoc1(station) {
+                if (temple.isTutorial(player)) {
+                    tutorial.assemble(this, it.loc.coords, catalytic)
+                } else {
+                    assemble(it.loc.coords, catalytic)
+                }
+            }
+            onOpLocU(station, CHISEL) {
+                if (temple.isTutorial(player)) {
+                    tutorial.assemble(this, it.loc.coords, catalytic)
+                } else {
+                    assemble(it.loc.coords, catalytic)
+                }
+            }
             for (cell in GotrDefenceRules.CELLS + UNCHARGED) {
-                onOpLocU(station, cell) { assemble(it.loc.coords, catalytic, cell) }
+                onOpLocU(station, cell) {
+                    if (temple.isTutorial(player)) {
+                        tutorial.assemble(this, it.loc.coords, catalytic, cell)
+                    } else {
+                        assemble(it.loc.coords, catalytic, cell)
+                    }
+                }
             }
         }
         for (barrier in BARRIER_TILES) {

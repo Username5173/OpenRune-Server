@@ -11,24 +11,37 @@ import org.rsmod.content.minigames.gotr.GotrGame
 import org.rsmod.content.minigames.gotr.gotrIsPlaying
 import org.rsmod.content.minigames.gotr.gotrMiningCount
 import org.rsmod.content.minigames.gotr.gotrPlayerFinished
+import org.rsmod.content.quest.area.alkharid.templeoftheeye.TempleOfTheEye
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
 internal class GotrMiningScript
 @Inject
-constructor(private val game: GotrGame, private val random: GameRandom) : PluginScript() {
+constructor(
+    private val game: GotrGame,
+    private val random: GameRandom,
+    private val temple: TempleOfTheEye,
+) : PluginScript() {
     override fun ScriptContext.startup() {
         onEvent<SkillingProductPrepareEvent> {
             val source = product.source as? SkillingProductSource.Mining ?: return@onEvent
             val player = product.player
+            val rock = RSCM.getReverseMapping(RSCMType.LOC, source.rock.id)
+            if (temple.isTutorial(player)) {
+                if (rock == TUTORIAL_ROCK) {
+                    product.count = 1
+                    product.depletes = false
+                    product.grantsExperience = false
+                }
+                return@onEvent
+            }
             if (!game.isMember(player) || !player.gotrIsPlaying || player.gotrPlayerFinished) {
-                if (RSCM.getReverseMapping(RSCMType.LOC, source.rock.id) in YIELD_RANGES) {
+                if (rock in YIELD_RANGES) {
                     product.cancelled = true
                     product.depletes = false
                 }
                 return@onEvent
             }
-            val rock = RSCM.getReverseMapping(RSCMType.LOC, source.rock.id)
             val range = YIELD_RANGES[rock] ?: return@onEvent
 
             val yield = random.of(range)
@@ -56,6 +69,7 @@ constructor(private val game: GotrGame, private val random: GameRandom) : Plugin
     private companion object {
         const val GUARDIAN_ESSENCE = "obj.gotr_guardian_essence"
         const val FRAGMENT_XP_CAP = 250
+        const val TUTORIAL_ROCK = "loc.gotr_essence_tier_1_large"
 
         val YIELD_RANGES =
             mapOf(

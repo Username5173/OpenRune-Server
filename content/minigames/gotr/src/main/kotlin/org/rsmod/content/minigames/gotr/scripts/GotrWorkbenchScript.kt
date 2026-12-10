@@ -7,13 +7,16 @@ import org.rsmod.api.player.stat.statAdvance
 import org.rsmod.api.script.onOpLoc1
 import org.rsmod.api.script.onPlayerQueueWithArgs
 import org.rsmod.content.minigames.gotr.GotrGame
+import org.rsmod.content.quest.area.alkharid.templeoftheeye.TempleOfTheEye
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
-internal class GotrWorkbenchScript @Inject constructor(private val game: GotrGame) : PluginScript() {
+internal class GotrWorkbenchScript
+@Inject
+constructor(private val game: GotrGame, private val temple: TempleOfTheEye) : PluginScript() {
     override fun ScriptContext.startup() {
         onOpLoc1(WORKBENCH) {
-            if (game.isMember(player)) {
+            if (game.isMember(player) || temple.isTutorial(player)) {
                 startWorking()
             }
         }
@@ -31,7 +34,7 @@ internal class GotrWorkbenchScript @Inject constructor(private val game: GotrGam
     }
 
     private suspend fun ProtectedAccess.continueWorking() {
-        if (!game.isMember(player)) {
+        if (!game.isMember(player) && !temple.isTutorial(player)) {
             resetAnim()
             return
         }
@@ -50,7 +53,11 @@ internal class GotrWorkbenchScript @Inject constructor(private val game: GotrGam
             mesbox("Your inventory is too full to hold any more essence.")
             return
         }
-        player.statAdvance("stat.crafting", xpPerEssence())
+        if (!temple.isTutorial(player)) {
+            player.statAdvance("stat.crafting", xpPerEssence())
+        } else if (inv.count(FRAGMENT) <= 0) {
+            temple.tutorialHintAfterWorkbench(player)
+        }
         anim(CHISEL_ANIM)
         player.weakQueue(QUEUE, CADENCE_TICKS + 1, Unit)
     }

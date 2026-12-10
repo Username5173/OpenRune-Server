@@ -7,11 +7,18 @@ import dev.openrune.types.aconverted.SpotanimType
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import org.rsmod.api.attr.AttributeKey
+import org.rsmod.api.invtx.invAdd
+import org.rsmod.api.invtx.invDel
 import org.rsmod.api.player.interact.NpcInteractions
 import org.rsmod.api.player.music.MusicPlayer
+import org.rsmod.api.player.output.ChatType
+import org.rsmod.api.player.output.MiscOutput
+import org.rsmod.api.player.output.mes
+import org.rsmod.api.player.output.soundSynth
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.scene.SceneSession
 import org.rsmod.api.player.stat.statBase
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.table.MusicRow
 import org.rsmod.api.repo.loc.LocRepository
@@ -79,7 +86,6 @@ constructor(
     private val sceneActors = HashMap<Long, MutableList<Npc>>()
 
     internal val puzzleOrder = quest.attribute("ABYSS_ENERGY_ORDER", 0)
-    internal val tutorialStep = quest.attribute("RIFT_TUTORIAL_STEP", 0)
 
     override fun ScriptContext.init() {
         check(quest.maxSteps == Stage.Complete) {
@@ -126,33 +132,53 @@ constructor(
 
         onPlayerLogin {
             val exit = player.sceneExit()
+            val tutorialScene =
+                exit != null && stage(player) == Stage.Tutorial && restoreTutorialScene(player)
             if (exit != null) {
                 clearSceneExit(player)
-                player.coords = exit
+                if (!tutorialScene) {
+                    player.coords = exit
+                }
             }
-            player.sceneBuildArea = null
-            player.regionRebuildPending = true
-            player.npcViewDistance = DEFAULT_NPC_VIEW_DISTANCE
-            player.uuid?.let(sceneRegions::remove)?.let(regionRepo::unprotect)
+            if (!tutorialScene) {
+                player.sceneBuildArea = null
+                player.regionRebuildPending = true
+                player.npcViewDistance = DEFAULT_NPC_VIEW_DISTANCE
+                player.uuid?.let(sceneRegions::remove)?.let(regionRepo::unprotect)
+            }
             clearTrackedSceneActors(player)
-            if (stage(player) >= Stage.TempleCutscene) {
-                openTowerPortal()
+            if (!tutorialScene) {
+                if (stage(player) >= Stage.TempleCutscene) {
+                    openTowerPortal()
+                }
+                if (stage(player) >= Stage.Temple) {
+                    openTempleBounds()
+                }
+                if (stage(player) >= Stage.RiftCutscene) {
+                    openTempleRift()
+                }
+                if (stage(player) in Stage.TempleCutscene until Stage.TutorialComplete) {
+                    openRiftEntry()
+                } else {
+                    restoreRiftEntry()
+                }
             }
-            if (stage(player) >= Stage.Temple) {
-                openTempleBounds()
+            val region = player.uuid?.let(sceneRegions::get)
+            val sceneCoords =
+                if (tutorialScene && region != null) {
+                    TempleOfTheEyeScene.TUTORIAL.coords(region)
+                } else {
+                    null
+                }
+            val map: (CoordGrid) -> CoordGrid = { source -> sceneCoords?.get(source) ?: source }
+            if (stage(player) == Stage.Tutorial) {
+                openTutorialRift(map)
             }
-            if (stage(player) >= Stage.RiftCutscene) {
-                openTempleRift()
+            refreshTempleActors(player, map, track = tutorialScene)
+            if (stage(player) == Stage.Tutorial) {
+                restoreTutorialLocs(player)
+                restoreTutorialHint(player)
             }
-            if (stage(player) in Stage.TempleCutscene until Stage.TutorialComplete) {
-                openRiftEntry()
-            } else {
-                restoreRiftEntry()
-            }
-            if (stage(player) >= Stage.Tutorial) {
-                openTutorialRift()
-            }
-            refreshTempleActors(player)
         }
         onPlayerLogout {
             val exit = player.sceneExit()
@@ -194,6 +220,53 @@ constructor(
         return SceneSession(access, region, TempleOfTheEyeScene.Montage)
     }
 
+    private fun restoreTutorialScene(player: Player): Boolean {
+        val uuid = player.uuid ?: return false
+        val region =
+            sceneRegions[uuid]
+                ?: regionRepo.add(TempleOfTheEyeScene.Montage.template)?.also {
+                    regionRepo.protect(it)
+                    sceneRegions[uuid] = it
+                }
+                ?: return false
+        val area = TempleOfTheEyeScene.TUTORIAL.buildArea(region, reload = true)
+        player.sceneBuildArea = area
+        player.buildArea = area.base
+        player.npcViewDistance = SCENE_NPC_VIEW_DISTANCE
+        player.regionRebuildPending = true
+        player.coords = TempleOfTheEyeScene.TUTORIAL.coords(region)[Tutorial.ARRIVAL]
+        return true
+    }
+
+    private fun restoreTutorialHint(player: Player) {
+        when (tutorialStage(player)) {
+            Tutorial.START -> tutorialHintNpc(player, "npc.tote_felix_temple")
+            Tutorial.FELIX_CELL -> tutorialHintTile(player, Tutorial.WEAK_CELLS_TILE)
+            Tutorial.CELL_TO_TAMARA -> tutorialHintTile(player, Tutorial.TILE, height = 32)
+            Tutorial.CELL_PLACED,
+            Tutorial.MORE_CREATURES,
+            -> tutorialHintNpc(player, "npc.tote_tamara_temple")
+            Tutorial.SEE_FELIX -> tutorialHintNpc(player, "npc.tote_felix_temple")
+            Tutorial.FIRST_GUARDIAN -> tutorialHintTile(player, Tutorial.WEAK_CELLS_TILE)
+            Tutorial.SECOND_GUARDIAN -> tutorialHintNpc(player, "npc.tote_tamara_temple")
+            Tutorial.RUNIC_ENERGY -> tutorialHintTile(player, Tutorial.MINING_ROCK_TILE)
+            Tutorial.SHOW_ESSENCE -> tutorialHintTile(player, Tutorial.UNCHARGED_CELLS_TILE)
+            Tutorial.REPLACE_BARRIER -> tutorialHintTile(player, Tutorial.TILE, height = 32)
+            Tutorial.POWER_GUARDIAN,
+            Tutorial.MORE_POWER,
+            Tutorial.CLOSE_RIFT,
+            -> tutorialHintNpc(player, "npc.tote_great_guardian")
+            Tutorial.WATER_PORTAL -> tutorialHintTile(player, Tutorial.MINING_ROCK_TILE)
+            Tutorial.SHOW_CELL_TALISMAN,
+            Tutorial.TALISMAN_RETURN,
+            -> tutorialHintNpc(player, "npc.tote_tamara_temple")
+            Tutorial.STRONGER_GUARDIAN ->
+                tutorialHintTile(player, Tutorial.ELEMENTAL_PILE_TILE, height = 64)
+            Tutorial.CHARGE_BARRIER -> tutorialHintTile(player, Tutorial.TILE, height = 32)
+            Tutorial.FINAL_GUARDIAN -> tutorialHintNpc(player, "npc.tote_great_guardian")
+        }
+    }
+
     internal fun closeActiveScene(player: Player) {
         player.sceneBuildArea = null
         player.npcViewDistance = DEFAULT_NPC_VIEW_DISTANCE
@@ -220,17 +293,40 @@ constructor(
             spawnTempleNpc(player, "npc.tote_felix_temple", map(CoordGrid(2401, 5644, 0)), track)
             spawnTempleNpc(player, "npc.tote_cordelia_temple", map(CoordGrid(2398, 5676, 0)), track)
         }
-        if (stage >= Stage.Tutorial) {
+        if (stage in Stage.Tutorial until Stage.ReportToSedridor) {
             spawnTempleNpc(player, "npc.tote_tamara_temple", map(CoordGrid(2462, 5734, 0)), track)
             spawnTempleNpc(player, "npc.tote_felix_temple", map(CoordGrid(2464, 5712, 0)), track)
             spawnTempleNpc(player, "npc.tote_cordelia_temple", map(CoordGrid(2466, 5733, 0)), track)
             spawnTempleNpc(
                 player,
-                "npc.tote_great_guardian_noop",
+                "npc.tote_great_guardian",
                 map(CoordGrid(2461, 5725, 0)),
                 track,
                 face = map(CoordGrid(2463, 5744, 0)),
                 spawnDirection = Direction.North,
+            )
+        } else if (stage >= Stage.ReportToSedridor) {
+            spawnTempleNpc(
+                player,
+                "npc.tote_great_guardian_noop",
+                map(CoordGrid(2397, 5661, 0)),
+                track,
+                face = map(CoordGrid(2397, 5670, 0)),
+                spawnDirection = Direction.North,
+            )
+            spawnTempleNpc(
+                player,
+                "npc.tote_cordelia_cutscene",
+                map(CoordGrid(2397, 5670, 0)),
+                track,
+            )
+            spawnTempleNpc(player, "npc.tote_tamara_cutscene", map(CoordGrid(2400, 5669, 0)), track)
+            spawnTempleNpc(
+                player,
+                "npc.tote_felix_cutscene",
+                map(CoordGrid(2404, 5670, 0)),
+                track,
+                face = map(CoordGrid(2397, 5670, 0)),
             )
         }
     }
@@ -611,6 +707,430 @@ constructor(
         }
         ensureObj("obj.bronze_pickaxe", map(CoordGrid(2461, 5708, 0)))
         ensureObj("obj.chisel", map(CoordGrid(2465, 5708, 0)))
+        replaceTutorialLoc(
+            map(Tutorial.TILE),
+            Tutorial.INACTIVE_TILE,
+            LocShape.GroundDecor,
+            LocAngle.West,
+        )
+    }
+
+    internal fun restoreTutorialLocs(player: Player) {
+        if (stage(player) != Stage.Tutorial) {
+            return
+        }
+        val stage = tutorialStage(player)
+        val tile = tutorialCoords(player, Tutorial.TILE)
+        val barrier = tutorialCoords(player, Tutorial.BARRIER)
+        when {
+            stage >= Tutorial.CHARGE_BARRIER -> {
+                replaceTutorialLoc(
+                    tile,
+                    Tutorial.TIER2_TILE,
+                    LocShape.GroundDecor,
+                    LocAngle.West,
+                )
+                replaceTutorialLoc(
+                    barrier,
+                    Tutorial.BARRIER_TIER2,
+                    LocShape.CentrepieceStraight,
+                    LocAngle.East,
+                )
+                spawnTempleNpc(
+                    player,
+                    Tutorial.BARRIER_NPC_TIER2,
+                    barrier,
+                    track = true,
+                )
+            }
+            stage >= Tutorial.REPLACE_BARRIER -> {
+                replaceTutorialLoc(
+                    tile,
+                    Tutorial.TIER1_TILE,
+                    LocShape.GroundDecor,
+                    LocAngle.West,
+                )
+                replaceTutorialLoc(
+                    barrier,
+                    Tutorial.BARRIER_TIER1,
+                    LocShape.CentrepieceStraight,
+                    LocAngle.East,
+                )
+                spawnTempleNpc(
+                    player,
+                    Tutorial.BARRIER_NPC_TIER1,
+                    barrier,
+                    track = true,
+                )
+            }
+            else -> {
+                replaceTutorialLoc(
+                    tile,
+                    Tutorial.INACTIVE_TILE,
+                    LocShape.GroundDecor,
+                    LocAngle.West,
+                )
+            }
+        }
+        if (stage in Tutorial.SHOW_ESSENCE until Tutorial.WATER_PORTAL) {
+            openMindPortal(player)
+        } else if (
+            locRepo.findLoc(
+                tutorialCoords(player, Tutorial.MIND_STATUE_TILE),
+                Tutorial.MIND_PORTAL_LOC,
+            )
+        ) {
+            closeMindPortal(player)
+        }
+        if (stage in Tutorial.WATER_PORTAL until Tutorial.TALISMAN_RETURN) {
+            openWaterPortal(player)
+        } else if (
+            locRepo.findLoc(
+                tutorialCoords(player, Tutorial.WATER_STATUE_TILE),
+                Tutorial.WATER_PORTAL_LOC,
+            )
+        ) {
+            closeWaterPortal(player)
+        }
+        if (stage >= Tutorial.SECOND_GUARDIAN) {
+            spawnTutorialGuardian(
+                player,
+                Tutorial.WEAK_ELEMENTAL,
+                Tutorial.ELEMENTAL_PILE_TILE,
+                "varbit.tote_rift_tutorial_air_guardian_made",
+            )
+            spawnTutorialGuardian(
+                player,
+                Tutorial.WEAK_CATALYTIC,
+                Tutorial.CATALYTIC_PILE_TILE,
+                "varbit.tote_rift_tutorial_mind_guardian_made",
+            )
+        }
+        if (stage >= Tutorial.TALISMAN_RETURN) {
+            spawnTutorialGuardian(
+                player,
+                Tutorial.MEDIUM_ELEMENTAL,
+                Tutorial.ELEMENTAL_PILE_TILE,
+                "varbit.tote_rift_tutorial_tier2_guardian_made",
+            )
+        }
+    }
+
+    private fun spawnTutorialGuardian(
+        player: Player,
+        type: String,
+        post: CoordGrid,
+        varbit: String,
+    ) {
+        if (player.vars[varbit] != 1) {
+            return
+        }
+        val coords = tutorialCoords(player, post)
+        spawnTempleNpc(
+            player,
+            type,
+            coords,
+            track = true,
+            spawnDirection = Direction.South,
+        )
+    }
+
+    public fun isTutorial(player: Player): Boolean =
+        stage(player) == Stage.Tutorial &&
+            player.vars["varbit.tote_rift_tutorial"] in Tutorial.START..Tutorial.CLOSE_RIFT
+
+    public fun tutorialStage(player: Player): Int =
+        player.vars["varbit.tote_rift_tutorial"]
+
+    public fun setTutorialStage(player: Player, stage: Int) {
+        VarPlayerIntMapSetter.set(player, "varbit.tote_rift_tutorial", stage)
+    }
+
+    internal fun tutorialCoords(player: Player, source: CoordGrid): CoordGrid {
+        val uuid = player.uuid ?: return source
+        val region = sceneRegions[uuid] ?: return source
+        return TempleOfTheEyeScene.TUTORIAL.coords(region)[source]
+    }
+
+    internal fun tutorialHintTile(player: Player, source: CoordGrid, height: Int = 128) {
+        val coords = tutorialCoords(player, source)
+        MiscOutput.hintArrowTile(player, coords, height)
+        VarPlayerIntMapSetter.set(player, "varbit.current_hint_arrow", 7)
+    }
+
+    internal fun tutorialHintNpc(player: Player, type: String) {
+        val npc = findSceneNpc(player, type) ?: return
+        MiscOutput.hintArrowNpc(player, npc.slotId)
+        VarPlayerIntMapSetter.set(player, "varbit.current_hint_arrow", 7)
+    }
+
+    internal fun tutorialClearHint(player: Player) {
+        MiscOutput.hintArrowReset(player)
+        VarPlayerIntMapSetter.set(player, "varbit.current_hint_arrow", 0)
+    }
+
+    public fun tutorialHintAfterWorkbench(player: Player) {
+        if (!isTutorial(player)) {
+            return
+        }
+        tutorialHintTile(player, Tutorial.UNCHARGED_CELLS_TILE)
+    }
+
+    public fun tutorialHintAfterUnchargedCell(player: Player) {
+        if (!isTutorial(player)) {
+            return
+        }
+        when (tutorialStage(player)) {
+            Tutorial.FELIX_CELL -> tutorialHintNpc(player, "npc.tote_tamara_temple")
+            Tutorial.SHOW_ESSENCE -> tutorialHintTile(player, Tutorial.MIND_STATUE_TILE)
+            Tutorial.WATER_PORTAL,
+            Tutorial.MORE_POWER,
+            Tutorial.TALISMAN_RETURN,
+            -> tutorialHintTile(player, Tutorial.WATER_STATUE_TILE)
+        }
+    }
+
+    internal fun findSceneNpc(player: Player, type: String): Npc? =
+        npcRepo
+            .findAll(ZoneKey.from(player.coords), SCENE_NPC_VIEW_DISTANCE)
+            .firstOrNull { it.visType.internalName == type }
+
+    internal fun spawnTutorialNpc(
+        player: Player,
+        type: String,
+        coords: CoordGrid,
+        face: CoordGrid? = null,
+        spawnDirection: Direction? = null,
+    ): Npc? =
+        spawnTempleNpc(
+            player,
+            type,
+            coords,
+            track = true,
+            face = face,
+            spawnDirection = spawnDirection,
+        )
+
+    internal fun replaceTutorialLoc(
+        coords: CoordGrid,
+        newType: String,
+        shape: LocShape = LocShape.CentrepieceStraight,
+        angle: LocAngle = LocAngle.East,
+    ): Boolean {
+        locRepo.findAll(coords).filter { it.shape == shape }.forEach {
+            locRepo.del(it, Int.MAX_VALUE)
+        }
+        locRepo.add(coords, newType, Int.MAX_VALUE, angle, shape)
+        return locRepo.findLoc(coords, newType)
+    }
+
+    internal fun openMindPortal(player: Player) {
+        val coords = tutorialCoords(player, Tutorial.MIND_STATUE_TILE)
+        replaceTutorialLoc(
+            coords,
+            Tutorial.MIND_PORTAL_LOC,
+            LocShape.CentrepieceStraight,
+            LocAngle.East,
+        )
+    }
+
+    internal fun closeMindPortal(player: Player) {
+        val coords = tutorialCoords(player, Tutorial.MIND_STATUE_TILE)
+        replaceTutorialLoc(
+            coords,
+            Tutorial.MIND_STATUE_LOC,
+            LocShape.CentrepieceStraight,
+            LocAngle.East,
+        )
+    }
+
+    internal fun openWaterPortal(player: Player) {
+        val coords = tutorialCoords(player, Tutorial.WATER_STATUE_TILE)
+        replaceTutorialLoc(
+            coords,
+            Tutorial.WATER_PORTAL_LOC,
+            LocShape.CentrepieceStraight,
+            LocAngle.East,
+        )
+    }
+
+    internal fun closeWaterPortal(player: Player) {
+        val coords = tutorialCoords(player, Tutorial.WATER_STATUE_TILE)
+        replaceTutorialLoc(
+            coords,
+            Tutorial.WATER_STATUE_LOC,
+            LocShape.CentrepieceStraight,
+            LocAngle.East,
+        )
+    }
+
+    public fun enterTutorialAltar(access: ProtectedAccess, altar: String) {
+        val player = access.player
+        val statue =
+            if (altar == "mind") Tutorial.MIND_STATUE_TILE else Tutorial.WATER_STATUE_TILE
+        val returnCoords = tutorialCoords(player, statue.translateZ(1))
+        player.attr[TUTORIAL_RETURN_COORD] = returnCoords.packed
+        player.sceneBuildArea = null
+        player.npcViewDistance = DEFAULT_NPC_VIEW_DISTANCE
+        player.regionRebuildPending = true
+        val name = if (altar == "mind") "Mind" else "Water"
+        access.mes(
+            "You step through the rift and find yourself at the $name Altar.",
+            ChatType.Spam,
+        )
+        access.telejump(if (altar == "mind") Tutorial.MIND_ARRIVAL else Tutorial.WATER_ARRIVAL)
+        access.soundSynth("synth.teleport_all")
+    }
+
+    public fun returnFromTutorialAltar(player: Player): Boolean {
+        if (stage(player) != Stage.Tutorial) {
+            return false
+        }
+        val uuid = player.uuid
+        val region = uuid?.let(sceneRegions::get)
+        val returnCoords =
+            player.attr[TUTORIAL_RETURN_COORD]?.let(::CoordGrid)
+                ?: tutorialCoords(player, Tutorial.ARRIVAL)
+        if (region != null) {
+            val area = TempleOfTheEyeScene.TUTORIAL.buildArea(region, reload = true)
+            player.sceneBuildArea = area
+            player.buildArea = area.base
+            player.npcViewDistance = SCENE_NPC_VIEW_DISTANCE
+            clearTrackedSceneActors(player)
+            refreshTempleActors(player, { tutorialCoords(player, it) }, track = true)
+        } else {
+            player.sceneBuildArea = null
+            player.npcViewDistance = DEFAULT_NPC_VIEW_DISTANCE
+            refreshTempleActors(player)
+        }
+        player.regionRebuildPending = true
+        player.mes(
+            "You step through the portal and find yourself back in the temple.",
+            ChatType.Spam,
+        )
+        PathingEntityCommon.telejump(player, collision, returnCoords)
+        player.attr.remove(TUTORIAL_RETURN_COORD)
+        if (tutorialStage(player) == Tutorial.MORE_POWER) {
+            tutorialHintNpc(player, "npc.tote_great_guardian")
+        } else {
+            tutorialHintNpc(player, "npc.tote_tamara_temple")
+        }
+        return true
+    }
+
+    public fun onTutorialAltarCraft(player: Player, altarRune: String, essence: Int) {
+        if (essence <= 0 || !isTutorial(player)) {
+            return
+        }
+        val altar = altarRune.removePrefix("obj.").removeSuffix("rune")
+        when (altar) {
+            "mind" -> {
+                player.invAdd(player.inv, Tutorial.CATALYTIC_STONE, essence)
+                chargeTutorialCell(
+                    player,
+                    1,
+                    "Your cell absorbs a small amount of excess energy.",
+                )
+            }
+            "water" -> {
+                player.invAdd(player.inv, Tutorial.ELEMENTAL_STONE, essence)
+                chargeTutorialCell(
+                    player,
+                    2,
+                    "Your cell absorbs a moderate amount of excess energy.",
+                )
+                if (!player.inv.contains(Tutorial.WATER_TALISMAN)) {
+                    player.invAdd(player.inv, Tutorial.WATER_TALISMAN, 1)
+                    player.mes(
+                        "You discover a strange talisman during the runecrafting process!",
+                    )
+                }
+            }
+        }
+    }
+
+    private fun chargeTutorialCell(player: Player, tier: Int, message: String) {
+        val cells = listOf(Tutorial.UNCHARGED_CELL, Tutorial.WEAK_CELL, Tutorial.MEDIUM_CELL)
+        val current = cells.indexOfFirst { player.inv.contains(it) }
+        if (current < 0) {
+            return
+        }
+        val currentTier = TutorialRules.cellTier(cells[current])
+        val targetTier = TutorialRules.chargedCellTier(currentTier, tier)
+        if (targetTier == currentTier) {
+            player.mes(message)
+            return
+        }
+        val target = TutorialRules.cellItem(targetTier)
+        if (player.invDel(player.inv, cells[current], 1).failure) {
+            return
+        }
+        if (player.invAdd(player.inv, target, 1).failure) {
+            player.invAdd(player.inv, cells[current], 1)
+            return
+        }
+        player.mes(message)
+    }
+
+    internal fun closeTempleRift() {
+        for (coords in RIFT_TUBE_TILES) {
+            locRepo.findAll(coords).firstOrNull {
+                it.entity.id == "loc.fx_warp01_tube01".asRSCM(RSCMType.LOC)
+            }?.let { locRepo.del(it, Int.MAX_VALUE) }
+        }
+        locRepo.findAll(RIFT_CORE).firstOrNull {
+            it.entity.id == "loc.gotr_abyssal_rift".asRSCM(RSCMType.LOC)
+        }?.let { locRepo.del(it, Int.MAX_VALUE) }
+    }
+
+    internal fun closeTutorialRiftEffect(access: ProtectedAccess) {
+        val player = access.player
+        for (coords in TUTORIAL_RIFT_TUBES) {
+            val mapped = tutorialCoords(player, coords)
+            locRepo.findAll(mapped).firstOrNull {
+                it.entity.id == "loc.fx_warp01_tube01".asRSCM(RSCMType.LOC)
+            }?.let { locRepo.del(it, Int.MAX_VALUE) }
+        }
+        val rift = tutorialCoords(player, TUTORIAL_RIFT)
+        locRepo.findAll(rift).firstOrNull {
+            it.entity.id == "loc.gotr_abyssal_rift".asRSCM(RSCMType.LOC)
+        }?.let { locRepo.del(it, Int.MAX_VALUE) }
+        access.soundSynth("synth.lore_summon")
+        access.screenFlash(25)
+    }
+
+    internal fun finishTutorialScene(access: ProtectedAccess) {
+        val player = access.player
+        clearTrackedSceneActors(player)
+        closeActiveScene(player)
+        player.sceneBuildArea = null
+        player.regionRebuildPending = true
+        player.npcViewDistance = DEFAULT_NPC_VIEW_DISTANCE
+        clearSceneExit(player)
+        closeTempleRift()
+        restoreRiftEntry()
+        spawnFinaleTempleActors(player)
+        PathingEntityCommon.telejump(player, collision, Tutorial.REAL_TEMPLE_ARRIVAL)
+        access.rebuildAppearance()
+        access.resetAnim()
+    }
+
+    private fun spawnFinaleTempleActors(player: Player) {
+        spawnTempleNpc(
+            player,
+            "npc.tote_great_guardian_noop",
+            CoordGrid(2397, 5661, 0),
+            face = CoordGrid(2397, 5670, 0),
+            spawnDirection = Direction.North,
+        )
+        spawnTempleNpc(player, "npc.tote_cordelia_cutscene", CoordGrid(2397, 5670, 0))
+        spawnTempleNpc(player, "npc.tote_tamara_cutscene", CoordGrid(2400, 5669, 0))
+        spawnTempleNpc(
+            player,
+            "npc.tote_felix_cutscene",
+            CoordGrid(2404, 5670, 0),
+            face = CoordGrid(2397, 5670, 0),
+        )
     }
 
     private fun ensureLoc(coords: CoordGrid, type: String, angle: LocAngle, shape: LocShape) {
@@ -757,6 +1277,8 @@ constructor(
         val TempleArrival = CoordGrid(2400, 5637, 0)
 
         val SCENE_EXIT_COORD: AttributeKey<Int> = AttributeKey(persistenceKey = "tote_scene_exit")
+        val TUTORIAL_RETURN_COORD: AttributeKey<Int> =
+            AttributeKey(persistenceKey = "tote_tutorial_return")
 
         const val TempleNpcLifespan = 10_000
         const val TEMPLE_ACTOR_RADIUS = 10

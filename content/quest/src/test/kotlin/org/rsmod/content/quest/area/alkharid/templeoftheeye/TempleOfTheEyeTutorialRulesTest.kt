@@ -1,0 +1,36 @@
+package org.rsmod.content.quest.area.alkharid.templeoftheeye
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class TempleOfTheEyeTutorialRulesTest {
+    @Test
+    fun `cell charging upgrades but never downgrades`() {
+        assertEquals(1, TutorialRules.chargedCellTier(current = 0, altar = 1))
+        assertEquals(2, TutorialRules.chargedCellTier(current = 0, altar = 2))
+        assertEquals(2, TutorialRules.chargedCellTier(current = 1, altar = 2))
+        assertEquals(2, TutorialRules.chargedCellTier(current = 2, altar = 1))
+    }
+
+    @Test
+    fun `powering consumes exactly five stones`() {
+        assertFalse(TutorialRules.canPower(4))
+        assertTrue(TutorialRules.canPower(5))
+        assertTrue(TutorialRules.canPower(6))
+        assertEquals(0, TutorialRules.stonesAfterPower(0))
+        assertEquals(0, TutorialRules.stonesAfterPower(5))
+        assertEquals(1, TutorialRules.stonesAfterPower(6))
+    }
+
+    @Test
+    fun `cell items map to their tiers`() {
+        assertEquals(0, TutorialRules.cellTier(Tutorial.UNCHARGED_CELL))
+        assertEquals(1, TutorialRules.cellTier(Tutorial.WEAK_CELL))
+        assertEquals(2, TutorialRules.cellTier(Tutorial.MEDIUM_CELL))
+        assertEquals(Tutorial.UNCHARGED_CELL, TutorialRules.cellItem(0))
+        assertEquals(Tutorial.WEAK_CELL, TutorialRules.cellItem(1))
+        assertEquals(Tutorial.MEDIUM_CELL, TutorialRules.cellItem(2))
+    }
+}

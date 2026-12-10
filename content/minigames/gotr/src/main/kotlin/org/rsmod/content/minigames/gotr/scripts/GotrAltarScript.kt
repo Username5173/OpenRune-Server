@@ -19,6 +19,7 @@ import org.rsmod.content.minigames.gotr.gotrTalismanToggleLaw
 import org.rsmod.content.minigames.gotr.gotrTalismanToggleMind
 import org.rsmod.content.minigames.gotr.gotrTalismanToggleNature
 import org.rsmod.content.minigames.gotr.gotrTalismanToggleWater
+import org.rsmod.content.quest.area.alkharid.templeoftheeye.TempleOfTheEye
 import org.rsmod.content.skills.runecrafting.items.AbyssalLantern
 import org.rsmod.content.skills.runecrafting.RunecraftCraftEvent
 import org.rsmod.game.entity.Player
@@ -27,9 +28,17 @@ import org.rsmod.plugin.scripts.ScriptContext
 
 internal class GotrAltarScript
 @Inject
-constructor(private val game: GotrGame, private val random: GameRandom) : PluginScript() {
+constructor(
+    private val game: GotrGame,
+    private val random: GameRandom,
+    private val temple: TempleOfTheEye,
+) : PluginScript() {
     override fun ScriptContext.startup() {
         onEvent<RunecraftCraftEvent> {
+            if (temple.isTutorial(player)) {
+                temple.onTutorialAltarCraft(player, altarRune, guardianEssence)
+                return@onEvent
+            }
             craft(player, altarRune, guardianEssence, combination)
         }
     }

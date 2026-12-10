@@ -814,7 +814,7 @@ internal suspend fun Dialogue.riftCutscene(quest: TempleOfTheEye) {
     access.runClientScript(5224, player.combatLevel)
     access.delay(2)
     access.restoreCutsceneView(fadeOut = false)
-    quest.tutorialStep.set(player, 1)
+    quest.setTutorialStage(player, Tutorial.START)
     sceneTamaraTemple(
         572,
         "What do we do now? What if more of those creatures come through that rift?",
@@ -831,7 +831,7 @@ internal suspend fun Dialogue.riftCutscene(quest: TempleOfTheEye) {
         "Tamara! ${player.displayName}! I think I've found something over here!",
     )
     scenePlayer(neutral, "On my way!")
-    VarPlayerIntMapSetter.set(player, "varbit.current_hint_arrow", 7)
+    quest.tutorialHintNpc(player, "npc.tote_felix_temple")
 }
 
 private fun TempleOfTheEye.spawnTowerScene(
@@ -1031,7 +1031,7 @@ private fun ProtectedAccess.setMusicTrack(title: String) {
     player.ifSetText("component.music:now_playing_text", title)
 }
 
-private fun ProtectedAccess.screenFlash(intensity: Int) {
+internal fun ProtectedAccess.screenFlash(intensity: Int) {
     runClientScript(4517, 0, 100, intensity)
     runClientScript(4518, 100, 100)
 }

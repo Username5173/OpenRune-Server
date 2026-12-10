@@ -16,18 +16,17 @@ private suspend fun Dialogue.traiborn(anim: MesAnimType, text: String) = chatNpc
 private suspend fun Dialogue.perstenTemple(anim: MesAnimType, text: String) =
     chatNpcSpecific("Wizard Persten", "npc.tote_persten_temple", anim, text)
 
-private suspend fun Dialogue.cordeliaTemple(anim: MesAnimType, text: String) =
+internal suspend fun Dialogue.cordeliaTemple(anim: MesAnimType, text: String) =
     chatNpcSpecific("Apprentice Cordelia", "npc.tote_cordelia_temple", anim, text)
 
-private suspend fun Dialogue.felixTemple(anim: MesAnimType, text: String) =
+internal suspend fun Dialogue.felixTemple(anim: MesAnimType, text: String) =
     chatNpcSpecific("Apprentice Felix", "npc.tote_felix_temple", anim, text)
 
-private suspend fun Dialogue.tamaraTemple(anim: MesAnimType, text: String) =
+internal suspend fun Dialogue.tamaraTemple(anim: MesAnimType, text: String) =
     chatNpcSpecific("Apprentice Tamara", "npc.tote_tamara_temple", anim, text)
 
-private suspend fun Dialogue.greatGuardian(anim: MesAnimType, text: String) =
+internal suspend fun Dialogue.greatGuardian(anim: MesAnimType, text: String) =
     chatNpcSpecific("The Great Guardian", "npc.tote_great_guardian", anim, text)
-
 public suspend fun Dialogue.sedridorQuestDialogue(quest: TempleOfTheEye) {
     when (val stage = quest.stage(player)) {
         TempleOfTheEye.Stage.WizardTower -> sedridorIncantationHandIn(quest)
@@ -658,6 +657,19 @@ private suspend fun Dialogue.showRiddle(who: String) {
 
 public suspend fun Dialogue.templeApprenticeDialogue(quest: TempleOfTheEye, who: String) {
     val stage = quest.stage(player)
+    if (stage == TempleOfTheEye.Stage.Tutorial) {
+        when (who) {
+            "felix" -> tutorialFelixDialogue(quest)
+            "tamara" -> tutorialTamaraDialogue(quest)
+            "cordelia" ->
+                cordeliaTemple(
+                    neutral,
+                    "Don't disturb me! I'll need absolute silence if I'm to work out what this " +
+                        "mysterious energy is.",
+                )
+        }
+        return
+    }
     if (stage == TempleOfTheEye.Stage.Temple) {
         when (who) {
             "cordelia" -> templeCordelia(quest)
@@ -770,92 +782,11 @@ public suspend fun Dialogue.templePerstenDialogue(quest: TempleOfTheEye) {
 }
 
 public suspend fun Dialogue.greatGuardianDialogue(quest: TempleOfTheEye) {
-    if (quest.stage(player) != TempleOfTheEye.Stage.Tutorial) {
-        greatGuardian(neutral, "The rift is closed, for now. You should return to Archmage Sedridor.")
+    if (quest.stage(player) == TempleOfTheEye.Stage.Tutorial) {
+        tutorialGreatGuardianDialogue(quest)
         return
     }
-    if (quest.tutorialStep.get(player) == 0) {
-        greatGuardian(neutral, "Humans, use the cells. Protect me while I close the rift.")
-        chatPlayer(quiz, "Cells?")
-        quest.tutorialStep.set(player, 1)
-    }
-    greatGuardian(
-        neutral,
-        "The cells contain runic energy. Place them in the barriers and the guardians. Together, " +
-            "we can hold back the Abyss.",
-    )
-    mesbox(
-        "You help the apprentices place the cells and power the rune guardians. Together, you " +
-            "hold back the Abyss while the Great Guardian closes the rift.",
-    )
-    greatGuardian(happy, "We are safe, for now.")
-    tamaraTemple(shocked, "What was all that? What happened?")
-    greatGuardian(
-        neutral,
-        "That was a rift into an area of the Abyss known as the Scar.",
-    )
-    cordeliaTemple(quiz, "The Scar? But I thought this was meant to be a teleportation matrix.")
-    greatGuardian(
-        neutral,
-        "You are mistaken. While it is true that teleportation magic is strong here, that is only " +
-            "a side effect of this temple's history.",
-    )
-    felixTemple(quiz, "What history?")
-    greatGuardian(
-        neutral,
-        "This temple was built to house a powerful artefact. Many sought to claim this artefact " +
-            "for themselves, including servants of the Fallen Empire.",
-    )
-    greatGuardian(
-        neutral,
-        "In their attempt to claim the artefact, they used magic they did not understand. The " +
-            "rift to the Scar was created as a result.",
-    )
-    chatPlayer(quiz, "This artefact... you mean the Eye?")
-    greatGuardian(
-        neutral,
-        "You are correct. The Eye was removed after the battle, but not before the Justiciar of " +
-            "the Lion used it to seal the rift once more.",
-    )
-    greatGuardian(
-        neutral,
-        "She then created us, the Guardians of the Rift, to protect this place in the event the " +
-            "rift was ever reopened.",
-    )
-    felixTemple(sad, "And we reopened it.")
-    cordeliaTemple(neutral, "But it's been sealed again now! The danger is gone.")
-    greatGuardian(
-        neutral,
-        "Incorrect. Without the power of the Eye, we have no way to seal the rift permanently. It " +
-            "will soon reopen once more. You should leave before that happens.",
-    )
-    tamaraTemple(angry, "No. This was our mistake. I'm staying to help fix it.")
-    felixTemple(happy, "Me too!")
-    cordeliaTemple(neutral, "Well if you two are staying, I guess I will as well.")
-    greatGuardian(neutral, "Your support will be invaluable.")
-    tamaraTemple(
-        neutral,
-        "${player.displayName}, could you go back to the Wizards' Tower and let Sedridor know " +
-            "what happened here?",
-    )
-    chatPlayer(neutral, "Alright, if you're absolutely sure about this.")
-    felixTemple(worried, "What about Persten? We have to help her.")
-    greatGuardian(
-        neutral,
-        "No part of the Abyss is more dangerous than the Scar. Your friend will have already been " +
-            "consumed.",
-    )
-    greatGuardian(
-        neutral,
-        "Now, the power of the Abyss grows. The rift will soon reopen once more. Those of you " +
-            "staying should prepare yourselves.",
-    )
-    chatPlayer(sad, "Then I guess I'd better go and see Sedridor. Good luck.")
-    quest.setStage(access, TempleOfTheEye.Stage.ReportToSedridor)
-    quest.closeActiveScene(player)
-    quest.restoreRiftEntry()
-    player.mes("You return to the Wizards' Tower.")
-    access.telejump(CoordGrid(3104, 9573, 0))
+    greatGuardian(neutral, "The rift is closed, for now. You should return to Archmage Sedridor.")
 }
 
 private suspend fun Dialogue.sedridorFinale(quest: TempleOfTheEye) {

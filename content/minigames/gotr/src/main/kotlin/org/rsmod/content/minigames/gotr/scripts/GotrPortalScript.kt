@@ -21,6 +21,7 @@ import org.rsmod.content.minigames.gotr.GotrHud
 import org.rsmod.content.minigames.gotr.gotrColourfulFadeDisabled
 import org.rsmod.content.minigames.gotr.gotrPortalBottomVisible
 import org.rsmod.content.quest.manager.QuestRequirements
+import org.rsmod.content.quest.area.alkharid.templeoftheeye.TempleOfTheEye
 import org.rsmod.content.skills.runecrafting.RunecraftAltarExitEvent
 import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.PluginScript
@@ -28,7 +29,11 @@ import org.rsmod.plugin.scripts.ScriptContext
 
 internal class GotrPortalScript
 @Inject
-constructor(private val game: GotrGame, private val hud: GotrHud) : PluginScript() {
+constructor(
+    private val game: GotrGame,
+    private val hud: GotrHud,
+    private val temple: TempleOfTheEye,
+) : PluginScript() {
     override fun ScriptContext.startup() {
         for ((rune, portal) in PORTALS) {
             onOpLoc1(portal) { enter(rune) }
@@ -39,6 +44,11 @@ constructor(private val game: GotrGame, private val hud: GotrHud) : PluginScript
         onOpLoc1(HUGE_PORTAL_TOP) { enterHugeRemains() }
         onOpLoc1(HUGE_PORTAL_BOTTOM) { leaveHugeRemains() }
         onEvent<RunecraftAltarExitEvent> {
+            if (temple.isTutorial(player)) {
+                cancelled = true
+                temple.returnFromTutorialAltar(player)
+                return@onEvent
+            }
             if (!game.isOnAltarVisit(player)) {
                 return@onEvent
             }

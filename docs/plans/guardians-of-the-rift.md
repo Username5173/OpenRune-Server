@@ -63,15 +63,19 @@ Decisions recorded 2026-11-23:
   rewards, the Abyss teleport and the post-quest lore/incantation dialogue. Temple of the Eye now
   checks real `miniquest_entertheabyss` completion. The vision message box overflow was fixed by
   splitting it into six short boxes.
-  Known gaps for the next pass: the full Guardians of the Rift tutorial is currently summarised by
-  the Great Guardian instead of the per-cell/guardian/altar steps; the tower, arrival, stage-100
-  temple, vision, rift and tutorial scenes now run in a packed private scene montage decoded from
-  the capture, including both vision destination levels and the tutorial window, with the quest
-  scene exit anchor persisted across logout; the tutorial's extra ~4,210 Runecraft XP is not
-  granted; the medium-pouch "already acquired" check
+  Tutorial gap closed (2026-12-10): the full Guardians of the Rift tutorial now follows the
+  capture step for step - Felix's cell, Tamara's barrier tile, both weak guardians, the runic
+  energy/fragment/workbench loop, the Mind and Water altars, the talisman return, the medium cell
+  barrier upgrade and the Great Guardian finale. State lives in `varbit.tote_rift_tutorial`
+  (`13759`) with the sub-step varbits for the guardians/workbench/barrier chat; the tutorial scene
+  is restored on login (tile, barrier, portals and assembled guardians). Remaining minor gaps: the
+  tutorial's extra ~4,210 Runecraft XP is not granted; the medium-pouch "already acquired" check
   covers the inventory, not the bank; and the Abyss's skull/prayer-entry effects beyond the prayer
-  drain are not implemented. Evidence: the wiki transcripts plus `temple_of_the_eye.txt` in the
-  quest captures directory.
+  drain are not implemented. The tower, arrival, stage-100 temple, vision, rift and tutorial
+  scenes run in a packed private scene montage decoded from the capture, including both vision
+  destination levels and the tutorial window, with the quest scene exit anchor persisted across
+  logout. Evidence: the wiki transcripts, `temple_of_the_eye.txt` in the quest captures directory,
+  and the 2026-12-10 live tutorial transcript.
   Latest capture pass (2026-11-26): private-window transitions reopen the orbs interface and re-sync
   `4716`/`4717`/`4722` against the live map clock, so the HUD and regen timers survive the scene
   rebuild. Pending logout now cancels a suspended dialogue and skips the scene rebuild, so logging
