@@ -41,7 +41,6 @@ constructor(
             mes("It looks like the tunnel is blocked at the other end.")
             return
         }
-        arriveDelay()
         with(transports) { travel(loc.id, op = 1) }
     }
 
