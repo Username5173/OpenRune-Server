@@ -357,9 +357,22 @@ Implemented and live-verified on `feat/kalphite-queen`:
 - Modern music dbrows for the lair and surface cave (`Insect Queen`).
 - NPC pack overrides keep the queen and kalphite spawns on South facing
   with wander 5, matching the captured spawns.
+- Ironman copied-region instance: each ironman entering the chamber rope
+  gets a private copy of region 13972 with the queen, two chamber lords and
+  six larvae at the packet-log spawn coords, and returns to the shared
+  upper lair on exit. Rejoining an empty instance reuses the same session.
+- The 20-minute revert was force-tested with `::kqrevert 10`: the airborne
+  queen reverted to crawling form and retained 50/255 HP.
+- The 5-minute reset was force-tested with `::kqresetfight 10`: the queen
+  returned to crawling form at 255/255.
+- Cocoon hatching was force-tested with `::kqcocoon`; a chamber worker
+  (npc 961) spawned from a cocoon in the instance.
 - Debug commands: `::kq`, `::kqspawns`, `::kqinfo`, `::kqhp <hp>`,
-  `::kqkc <kills>`, `::kqreset`.
+  `::kqkc <kills>`, `::kqreset`, `::kqinstance`, `::kqrope`,
+  `::kqphase first|second`, `::kqrevert [ticks]`, `::kqresetfight [ticks]`,
+  `::kqcocoon`.
 
-Deferred: Dorgesh-Kaan tunnel, 86-agility crevice, ironman copied-region
-instance. The 20-minute revert and 5-minute combat reset are implemented
-with world queues; they were not waited out end-to-end in the live test.
+Deferred: Dorgesh-Kaan tunnel, 86-agility crevice, and the two ironman
+instance indicator braziers (their loc ids are not present in the current
+server cache dump). The timer tests used the debug scheduler rather than
+waiting the full 20/5 minutes.
