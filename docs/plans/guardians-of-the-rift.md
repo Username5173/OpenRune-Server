@@ -76,6 +76,16 @@ Decisions recorded 2026-11-23:
   `4716`/`4717`/`4722` against the live map clock, so the HUD and regen timers survive the scene
   rebuild. Pending logout now cancels a suspended dialogue and skips the scene rebuild, so logging
   out from a private window returns to the login screen cleanly.
+  Capture parity pass (2026-12-10): scene reveals now follow the captured settle ticks (tower camera
+  +1, vision camera +3, temple/rift/tutorial teleport and reveal spacing), the vision keeps its
+  purple fade overlay until the return and runs the tracked walk toward the Stone of Jas, and
+  Persten's "Blurite Rock?" / player "Jas!" exchange happens before the return teleport instead of
+  after a black fade. The arrival apprentices each play `synth.quick_teleport` as they land. In the
+  capture, `2249 [303:1]` / `if_sethide 303:5` is the HP bar HUD clear already used by
+  `clearHealthHud`, `31588` at `2397..2401,5680` is `loc.invisible_type8_blockrange` with the
+  captured shape/rotation, and `239:4` is the now-playing text in the 242 cache this server serves
+  (the OSRS 242 capture's `239:9` is its own cache numbering). Live re-capture is still pending
+  because the client MCP endpoint was offline during this pass.
 
 
 ## Sources

@@ -65,6 +65,8 @@ internal suspend fun ProtectedAccess.beginScene(
     fadeInDuration: Int = SceneFadeDuration,
     fadeInColour: Int = 0,
     fadeInTransparency: Int = 255,
+    cameraDelayTicks: Int = 0,
+    keepFadeOverlay: Boolean = false,
     reveal: (suspend ProtectedAccess.() -> Unit)? = null,
     setup: (suspend ProtectedAccess.() -> Unit)? = null,
 ) {
@@ -96,19 +98,43 @@ internal suspend fun ProtectedAccess.beginScene(
     telejump(vantage)
     rebuildAppearance()
 
-    camMoveToV3(camera.eye, height = camera.eyeHeight, rate = camera.rate, rate2 = camera.rate2)
-    camLookAtV3(
-        camera.lookAt,
-        height = camera.lookAtHeight,
-        rate = camera.rate,
-        rate2 = camera.rate2,
-    )
-    faceSquare(faceAt)
+    if (cameraDelayTicks == 0) {
+        camMoveToV3(
+            camera.eye,
+            height = camera.eyeHeight,
+            rate = camera.rate,
+            rate2 = camera.rate2,
+        )
+        camLookAtV3(
+            camera.lookAt,
+            height = camera.lookAtHeight,
+            rate = camera.rate,
+            rate2 = camera.rate2,
+        )
+        faceSquare(faceAt)
+    }
 
     underFade()
 
     if (setup != null) {
         setup()
+    }
+
+    if (cameraDelayTicks > 0) {
+        delay(cameraDelayTicks)
+        camMoveToV3(
+            camera.eye,
+            height = camera.eyeHeight,
+            rate = camera.rate,
+            rate2 = camera.rate2,
+        )
+        camLookAtV3(
+            camera.lookAt,
+            height = camera.lookAtHeight,
+            rate = camera.rate,
+            rate2 = camera.rate2,
+        )
+        faceSquare(faceAt)
     }
 
     delay(1)
@@ -129,7 +155,9 @@ internal suspend fun ProtectedAccess.beginScene(
 
     // Wait for the fade before closing the overlay; closing early cancels it.
     delay(SceneFadeTicks)
-    closeFadeOverlayNow()
+    if (!keepFadeOverlay) {
+        closeFadeOverlayNow()
+    }
 }
 
 // Cancellation cleanup cannot suspend again; restore camera, HUD and movement synchronously on failure.

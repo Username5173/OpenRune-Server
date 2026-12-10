@@ -8,10 +8,12 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import org.rsmod.api.attr.AttributeKey
 import org.rsmod.api.player.interact.NpcInteractions
+import org.rsmod.api.player.music.MusicPlayer
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.scene.SceneSession
 import org.rsmod.api.player.stat.statBase
 import org.rsmod.api.player.vars.boolVarBit
+import org.rsmod.api.table.MusicRow
 import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.repo.npc.NpcRepository
 import org.rsmod.api.repo.obj.ObjRepository
@@ -57,6 +59,7 @@ constructor(
     private val collision: CollisionFlagMap,
     private val interactions: NpcInteractions,
     private val enterTheAbyss: EnterTheAbyss,
+    private val musicPlayer: MusicPlayer,
 ) :
     QuestScript(
         "quest_templeoftheeye",
@@ -420,6 +423,10 @@ constructor(
 
     internal fun clearSceneExit(player: Player) {
         player.attr.remove(SCENE_EXIT_COORD)
+    }
+
+    internal fun unlockMusicTrack(player: Player, row: String) {
+        musicPlayer.unlock(player, MusicRow.getRow(row))
     }
 
     private fun Player.sceneExit(): CoordGrid? = attr[SCENE_EXIT_COORD]?.let(::CoordGrid)
