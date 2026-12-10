@@ -93,6 +93,18 @@ Decisions recorded 2026-11-23:
   `4865/4867/4869`. Logging out from the tutorial private scene reached `LOGIN_SCREEN` with
   `logout_withreason reason=requested` and no server errors. The fresh transcript also shows the
   three cutscene music unlocks at the captured ticks and the arrival formation at z5635/5636.
+  Remaining fresh-capture deltas were checked and are cache/protocol-only:
+  the vision-return `rebuild_region_v2 ... reload=false` is the private-scene switch from the
+  vision window to the basement view, and the `Jas!` frame shows the temple fully rendered with no
+  loading screen; `3145` is encoded as int because rsprot's `RunClientScript` encoder has no
+  boolean argument type (0/1 is received correctly); all 400 NPC adds in the transcript carry
+  `jump=true`, including ordinary world spawns, so it is an `npc_info_large_v6` add-block artifact,
+  not a cutscene spawn difference; `239:4` is `music:now_playing_text` in the served 242 cache;
+  `162:568` is the same cache's chatbox host; and `6021` at reveals is a client-side toplevel/camera
+  script used by this gameframe. Visual proof screenshots: `cutscene-tower-reveal.png`,
+  `cutscene-arrival-reveal.png`, `cutscene-temple-reveal.png`, `cutscene-vision-reveal.png`,
+  `cutscene-vision-return.png`, `cutscene-rift-reveal.png`, `cutscene-tutorial-reveal.png` under
+  `%TEMP%\opencode\`.
 
 
 ## Sources
