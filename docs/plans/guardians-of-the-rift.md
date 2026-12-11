@@ -77,14 +77,18 @@ Decisions recorded 2026-11-23:
   damage the barrier. The sub-stage numbers follow the capture: first power 75, Water portal 80,
   second power 85, medium guardian 90-95 and talisman return 100. The tutorial workbench grants
   its normal base Crafting XP, and the guardian, mining and altar XP are forced to base rate so
-  the 4,210 total stays fixed. Remaining minor gaps: the medium-pouch "already acquired" check
-  covers the inventory, not the bank; and the Abyss's skull/prayer-entry effects beyond the prayer
-  drain are not implemented. The tower, arrival, stage-100 temple, vision, rift and tutorial scenes run in
-  a packed private scene montage decoded from the capture, including both vision destination
-  levels and the tutorial window, with the quest scene exit anchor persisted across logout.
-  Evidence: the wiki transcripts, `temple_of_the_eye.txt` in the quest captures directory, and the
-  2026-12-10 live tutorial transcript (login restore at stages 35/60/80/100, +110 and +1,650
-  Runecraft deltas, +500 for ten Water essence, creature tiers and altar-return scene restore).
+  the 4,210 total stays fixed. Temple NPC spawns now ignore NULL-uid repo entries after scene
+  rebuilds, and the medium elemental guardian replaces the weak one at the post. Remaining minor
+  gaps: the medium-pouch "already acquired" check covers the inventory, not the bank; and the
+  Abyss's skull/prayer-entry effects beyond the prayer drain are not implemented. The tower,
+  arrival, stage-100 temple, vision, rift and tutorial scenes run in a packed private scene
+  montage decoded from the capture, including both vision destination levels and the tutorial
+  window, with the quest scene exit anchor persisted across logout. Evidence: the wiki transcripts,
+  `temple_of_the_eye.txt` in the quest captures directory, and the 2026-12-11 live full run (stage
+  15 through Sedridor: every dialogue and stage, the 4,210 tutorial Runecraft total, +250 Water
+  altar, +110 medium barrier, +1,650 final power, +1 Mining per fragment, base workbench Crafting,
+  mid-tutorial logout/login at stage 60, post-fix stage-100 restore, and the Sedridor hand-in at
+  stage 130 with the 5,000 Runecraft XP reward and medium pouch).
   Latest capture pass (2026-11-26): private-window transitions reopen the orbs interface and re-sync
   `4716`/`4717`/`4722` against the live map clock, so the HUD and regen timers survive the scene
   rebuild. Pending logout now cancels a suspended dialogue and skips the scene rebuild, so logging
