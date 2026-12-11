@@ -88,7 +88,10 @@ Decisions recorded 2026-11-23:
   15 through Sedridor: every dialogue and stage, the 4,210 tutorial Runecraft total, +250 Water
   altar, +110 medium barrier, +1,650 final power, +1 Mining per fragment, base workbench Crafting,
   mid-tutorial logout/login at stage 60, post-fix stage-100 restore, and the Sedridor hand-in at
-  stage 130 with the 5,000 Runecraft XP reward and medium pouch).
+  stage 130 with the 5,000 Runecraft XP reward and medium pouch). The 43731 tutorial
+  uncharged-cell table was re-verified from an empty inventory: it adds `obj.gotr_cell_uncharged`,
+  and the Water altar charges that table cell into the medium cell. The second mining/workbench
+  loop was run from the guardian remains and workbench rather than spawned items.
   Latest capture pass (2026-11-26): private-window transitions reopen the orbs interface and re-sync
   `4716`/`4717`/`4722` against the live map clock, so the HUD and regen timers survive the scene
   rebuild. Pending logout now cancels a suspended dialogue and skips the scene rebuild, so logging
