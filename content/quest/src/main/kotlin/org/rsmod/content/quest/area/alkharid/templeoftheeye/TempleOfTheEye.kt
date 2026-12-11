@@ -455,7 +455,9 @@ constructor(
         spawnDirection: Direction? = null,
     ): Npc? {
         val existing =
-            npcRepo.findAll(coords).firstOrNull { it.visType.internalName == type }
+            npcRepo.findAll(coords).firstOrNull {
+                it.visType.internalName == type && it.uid != NpcUid.NULL
+            }
         if (existing != null) {
             existing.lockSceneActor()
             if (track) {
@@ -803,16 +805,18 @@ constructor(
         }
         spawnTutorialGuardian(
             player,
-            Tutorial.WEAK_ELEMENTAL,
-            Tutorial.ELEMENTAL_POST,
-            "varbit.tote_rift_tutorial_air_guardian_made",
-        )
-        spawnTutorialGuardian(
-            player,
             Tutorial.WEAK_CATALYTIC,
             Tutorial.CATALYTIC_POST,
             "varbit.tote_rift_tutorial_mind_guardian_made",
         )
+        if (player.vars["varbit.tote_rift_tutorial_tier2_guardian_made"] != 1) {
+            spawnTutorialGuardian(
+                player,
+                Tutorial.WEAK_ELEMENTAL,
+                Tutorial.ELEMENTAL_POST,
+                "varbit.tote_rift_tutorial_air_guardian_made",
+            )
+        }
         spawnTutorialGuardian(
             player,
             Tutorial.MEDIUM_ELEMENTAL,

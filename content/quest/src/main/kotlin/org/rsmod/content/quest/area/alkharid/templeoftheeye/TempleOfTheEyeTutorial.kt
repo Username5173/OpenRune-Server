@@ -939,6 +939,9 @@ constructor(private val quest: TempleOfTheEye, private val locs: LocRepository) 
                 else -> Tutorial.WEAK_ELEMENTAL
             }
         val pileType = if (catalytic) Tutorial.CATALYTIC_PILE else Tutorial.ELEMENTAL_PILE
+        if (npcType == Tutorial.MEDIUM_ELEMENTAL) {
+            quest.findSceneNpc(player, Tutorial.WEAK_ELEMENTAL)?.let { quest.removeSceneNpc(it) }
+        }
         removePile(coords, pileType)
         val npc =
             quest.spawnTutorialNpc(
