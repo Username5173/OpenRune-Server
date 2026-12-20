@@ -24,13 +24,13 @@ internal object DagannothKingsCommon {
     const val SUPREME_ATTACK_ANIM = "seq.dagannoth_meganoth_attack_range"
 
     const val PRIME_PROJECTILE = "spotanim.waterwave_travel"
-    const val PRIME_IMPACT = "spotanim.waterwave_impact"
+    const val PRIME_IMPACT = "spotanim.dagannoth_whirlpool"
     const val SUPREME_PROJECTILE = "spotanim.dagannoth_spine_spotanim_travel"
 
     const val REX_ATTACK_SOUND = "synth.meganoth_melee_attack"
     const val REX_HIT_SOUND = "synth.meganoth_hit"
     const val PRIME_ATTACK_SOUND = "synth.waterwave_cast_and_fire"
-    const val PRIME_HIT_SOUND = "synth.waterwave_hit"
+    const val PRIME_HIT_SOUND = "synth.dagganoth_whirlpool"
     const val SUPREME_ATTACK_SOUND = "synth.meganoth_spines"
     const val SUPREME_HIT_SOUND = "synth.waterwave_hit"
 
@@ -58,6 +58,7 @@ internal object DagannothKingsCommon {
             angle = 20,
             progress = 50,
             stepMultiplier = 5,
+            originDistance = true,
         )
 
     val SUPREME_PROJECTILE_CONFIG =
@@ -65,9 +66,10 @@ internal object DagannothKingsCommon {
             startHeight = 210,
             endHeight = 100,
             startDelay = 10,
-            travelTime = 46,
+            travelTime = 36,
             angle = 40,
             progress = 50,
             stepMultiplier = 5,
+            originDistance = true,
         )
 }

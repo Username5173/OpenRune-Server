@@ -9,9 +9,11 @@ import org.rsmod.api.player.interact.HeldInteractions
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.repo.npc.NpcRepository
+import org.rsmod.api.repo.world.WorldRepository
 import org.rsmod.api.script.onOpHeld5
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.game.entity.Npc
+import org.rsmod.game.map.Direction
 import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
@@ -21,6 +23,7 @@ class WaterbirthPetRock
 constructor(
     private val interactions: HeldInteractions,
     private val npcs: NpcRepository,
+    private val world: WorldRepository,
 ) : PluginScript() {
 
     override fun ScriptContext.startup() {
@@ -34,15 +37,16 @@ constructor(
             return
         }
         if (npcs.findAll(player.coords).any()) {
-            mes("There is already something on this pressure pad.")
             return
         }
         if (!invDel(inv, PET_ROCK, count = 1, slot = event.slot).success) {
             return
         }
+        anim("seq.human_pickupfloor")
         val type = checkNotNull(ServerCacheManager.getNpc(PET_ROCK_NPC_TYPE.asRSCM(RSCMType.NPC)))
-        npcs.add(Npc(type, player.coords), Int.MAX_VALUE)
-        mes("You place the pet rock on the pressure pad.")
+        val npc = Npc(type, player.coords).apply { respawnDir = Direction.South }
+        npcs.add(npc, Int.MAX_VALUE)
+        world.soundArea(player.coords, "synth.put_down", radius = 3)
     }
 
     private fun ProtectedAccess.pickUp(npc: Npc) {
@@ -50,9 +54,9 @@ constructor(
             mes("You don't have enough inventory space to pick that up.")
             return
         }
-        npcs.del(npc, 0)
+        npcs.del(npc, Int.MAX_VALUE)
         invAdd(inv, PET_ROCK, 1)
-        mes("You pick up the pet rock.")
+        soundSynth("synth.pick2")
     }
 
     private companion object {

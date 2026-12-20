@@ -143,7 +143,7 @@ class WaterbirthDagannothSpawn @Inject constructor(deps: BossDeps) : BossPluginS
             val melee =
                 ability("melee") {
                     anim("seq.horror_dagannoth_attack")
-                    soundTo("synth.dagganoth_attack")
+                    soundTo("synth.dagganoth_critter_attack")
                     faceTarget()
                     hit {
                         damage(
@@ -154,7 +154,12 @@ class WaterbirthDagannothSpawn @Inject constructor(deps: BossDeps) : BossPluginS
                         )
                         type(HitType.Melee)
                         delay = 1
-                        onHit(sound("synth.dagganoth_hit", at = TargetExpr.CurrentTarget))
+                        onHit(
+                            sound(
+                                "synth.dagganoth_critter_hit",
+                                at = TargetExpr.CurrentTarget,
+                            )
+                        )
                     }
                 }
 

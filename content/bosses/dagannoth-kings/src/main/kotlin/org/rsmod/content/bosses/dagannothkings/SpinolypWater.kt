@@ -5,6 +5,7 @@ import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.types.NpcMode
 import dev.openrune.types.NpcServerType
+import dev.openrune.types.aconverted.SpotanimType
 import dev.openrune.types.hunt.HuntVis
 import jakarta.inject.Inject
 import org.rsmod.annotations.InternalApi
@@ -12,10 +13,10 @@ import org.rsmod.api.hunt.Hunt
 import org.rsmod.api.player.hit.modifier.NoopPlayerHitModifier
 import org.rsmod.api.player.hit.queueHit
 import org.rsmod.api.random.GameRandom
+import org.rsmod.api.repo.world.WorldRepository
 import org.rsmod.api.script.onAiTimer
 import org.rsmod.api.script.onEvent
 import org.rsmod.game.entity.Npc
-import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.npc.NpcStateEvents
 import org.rsmod.game.hit.HitType
 import org.rsmod.plugin.scripts.PluginScript
@@ -27,6 +28,7 @@ class SpinolypWater
 constructor(
     private val hunt: Hunt,
     private val random: GameRandom,
+    private val world: WorldRepository,
 ) : PluginScript() {
     override fun ScriptContext.startup() {
         for (name in ALL_TYPES) {
@@ -50,25 +52,13 @@ constructor(
             return
         }
 
-        val nearby = nearestPlayer(npc)
-        if (visible && nearby == null) {
-            val waterType = counterpart(npc.visType.id) ?: return
-            transform(npc, waterType)
-            npc.vars[TICKS] = 0
-            return
-        }
-
         if (water) {
-            if (nearby == null) {
-                npc.vars[TICKS] = 0
-                return
-            }
             rapidMelee(npc)
         }
 
         val remaining = npc.vars[TICKS]
         if (remaining <= 0) {
-            npc.vars[TICKS] = nextDelay(npc, visible, nearby)
+            npc.vars[TICKS] = nextDelay(visible)
             return
         }
 
@@ -82,10 +72,6 @@ constructor(
         transform(npc, counterpart)
         npc.vars[TICKS] = 0
     }
-
-    private fun nearestPlayer(npc: Npc): Player? =
-        hunt.findPlayers(npc.coords, ACTIVATION_RANGE, HuntVis.Off)
-            .firstOrNull { it.coords.level == npc.coords.level }
 
     private fun rapidMelee(npc: Npc) {
         val target =
@@ -104,15 +90,16 @@ constructor(
         )
     }
 
-    private fun nextDelay(npc: Npc, visible: Boolean, nearby: Player?): Int {
+    private fun nextDelay(visible: Boolean): Int =
         if (visible) {
-            return random.of(35, 70)
+            random.of(35, 70)
+        } else {
+            random.of(10, 35)
         }
-        val close = nearby != null && npc.coords.chebyshevDistance(nearby.coords) <= MELEE_TRIGGER_RANGE
-        return if (close) random.of(5, 20) else random.of(15, 35)
-    }
 
     private fun transform(npc: Npc, target: NpcServerType) {
+        world.spotanimMap(WATERSPLASH, npc.coords, delay = 3)
+        world.soundArea(npc.coords, "synth.dagganoth_splash", radius = 10)
         val hitpoints = npc.hitpoints
         npc.transmog(target, Int.MAX_VALUE)
         npc.copyCurrentStats(target)
@@ -148,9 +135,7 @@ constructor(
 
     private companion object {
         const val TICKS = "varn.spinolyp_transform"
-        const val ACTIVATION_RANGE = 15
         const val MELEE_RANGE = 1
-        const val MELEE_TRIGGER_RANGE = 7
 
         const val VISIBLE_1X1 = "npc.dagannoth_water_creature_1x1"
         const val VISIBLE_1X12 = "npc.dagannoth_water_creature_1x12"
@@ -158,6 +143,8 @@ constructor(
         const val WATER_1X1 = "npc.dagannoth_water_creature_1x1_invisible"
         const val WATER_1X12 = "npc.dagannoth_water_creature_1x1_invisible2"
         const val WATER_1X13 = "npc.dagannoth_water_creature_1x1_invisible3"
+
+        val WATERSPLASH = SpotanimType("spotanim.watersplash".asRSCM(RSCMType.SPOTANIM))
 
         fun String.asNpcId(): Int = asRSCM(RSCMType.NPC)
 

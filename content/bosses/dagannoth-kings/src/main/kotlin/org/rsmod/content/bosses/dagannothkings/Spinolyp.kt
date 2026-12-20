@@ -28,12 +28,7 @@ constructor(
                     type(HitType.Ranged)
                     missSpotanim(DagannothKingsCommon.MISS_IMPACT, height = 124)
                     missSound(DagannothKingsCommon.MISS_SOUND)
-                    onHit(
-                        sequence(
-                            poison(6),
-                            sound("synth.dagganoth_splash", at = TargetExpr.CurrentTarget),
-                        )
-                    )
+                    onHit(poison(6))
                 },
         )
 

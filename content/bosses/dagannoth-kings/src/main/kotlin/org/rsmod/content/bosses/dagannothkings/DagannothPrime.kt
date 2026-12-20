@@ -21,8 +21,8 @@ class DagannothPrime @Inject constructor(deps: BossDeps) : BossPluginScript(deps
             target = TargetExpr.PlayersIn(DagannothKingsCommon.PRIME_AOE)
             damage(Accuracy(Roll(0..DagannothKingsCommon.PRIME_MAX_HIT)))
             type(HitType.Magic)
-            spotanim(DagannothKingsCommon.PRIME_IMPACT, height = 124)
-            missSpotanim(DagannothKingsCommon.MISS_IMPACT)
+            spotanim(DagannothKingsCommon.PRIME_IMPACT)
+            missSpotanim(DagannothKingsCommon.MISS_IMPACT, height = 124)
             missSound(DagannothKingsCommon.MISS_SOUND)
             onHit(
                 sound(
