@@ -376,6 +376,7 @@ public class Npc(
         pendingTelejump = true
         if (transmog != null) {
             infoProtocol.resetTransmog(originalType = id)
+            infoProtocol.setCombatLevelChange(type.combatLevel)
         }
         transmog = null
         cachedHitmark = null
@@ -563,6 +564,7 @@ public class Npc(
         transmog = type
         lifecycleChangeCycle = if (duration == Int.MAX_VALUE) -1 else currentMapClock + duration
         infoProtocol.setTransmog(type.id)
+        infoProtocol.setCombatLevelChange(type.combatLevel)
     }
 
     public fun resetTransmog() {
@@ -570,6 +572,7 @@ public class Npc(
         transmog = null
         lifecycleChangeCycle = -1
         infoProtocol.resetTransmog(originalType = id)
+        infoProtocol.setCombatLevelChange(type.combatLevel)
     }
 
     public fun setBodyModel(model: Int) {

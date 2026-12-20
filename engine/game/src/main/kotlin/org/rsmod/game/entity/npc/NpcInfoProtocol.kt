@@ -31,6 +31,8 @@ public interface NpcInfoProtocol {
 
     public fun resetTransmog(originalType: Int)
 
+    public fun setCombatLevelChange(level: Int)
+
     public fun setBodyModel(model: Int)
 
     public fun setBodyModels(models: List<Int>) {}
@@ -130,6 +132,8 @@ public data object NoopNpcInfo : NpcInfoProtocol {
     override fun setTransmog(type: Int) {}
 
     override fun resetTransmog(originalType: Int) {}
+
+    override fun setCombatLevelChange(level: Int) {}
 
     override fun setBodyModel(model: Int) {}
 

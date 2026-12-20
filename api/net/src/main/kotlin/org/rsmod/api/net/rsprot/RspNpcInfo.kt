@@ -49,6 +49,10 @@ class RspNpcInfo(val rspAvatar: NpcAvatar) : NpcInfoProtocol {
         rspAvatar.extendedInfo.setTransmogrification(originalType)
     }
 
+    override fun setCombatLevelChange(level: Int) {
+        rspAvatar.extendedInfo.setCombatLevelChange(level)
+    }
+
     override fun setBodyModel(model: Int) {
         rspAvatar.extendedInfo.setBodyCustomisation(listOf(model), emptyList(), emptyList())
     }
