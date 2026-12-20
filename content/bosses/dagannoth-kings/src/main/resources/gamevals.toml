@@ -11,3 +11,9 @@ npc_hp_name = 510
 
 [gamevals.varn]
 spinolyp_transform = 102
+
+[gamevals.varp]
+dagannoth_bones_state = 63602
+
+[gamevals.varbit]
+dagannoth_bones_unnoted = 63602

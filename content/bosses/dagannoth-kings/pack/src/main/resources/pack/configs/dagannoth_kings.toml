@@ -1,0 +1,10 @@
+[[varp]]
+id = "varp.dagannoth_bones_state"
+scope = "Perm"
+transmit = "Never"
+
+[[varbit]]
+id = "varbit.dagannoth_bones_unnoted"
+varp = "varp.dagannoth_bones_state"
+startBit = 0
+endBit = 0

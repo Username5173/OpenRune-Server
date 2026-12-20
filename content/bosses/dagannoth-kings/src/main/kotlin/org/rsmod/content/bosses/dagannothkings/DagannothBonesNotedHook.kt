@@ -5,6 +5,10 @@ import dev.openrune.rscm.RSCM.asRSCM
 import org.rsmod.api.death.NpcDeathDropContext
 import org.rsmod.api.death.NpcDeathDropHook
 import org.rsmod.api.player.output.ClientScripts
+import org.rsmod.api.player.vars.boolVarBit
+import org.rsmod.game.entity.Player
+
+internal var Player.dagannothBonesUnnoted by boolVarBit("varbit.dagannoth_bones_unnoted")
 
 internal class DagannothBonesNotedHook : NpcDeathDropHook {
     override fun tryConsume(context: NpcDeathDropContext): Boolean {
@@ -12,6 +16,7 @@ internal class DagannothBonesNotedHook : NpcDeathDropHook {
         if (npc.visType.id !in BOSS_IDS) return false
         if (context.dropType.id != BONES) return false
         if (context.hero.vars[FREMENNIK_ELITE] == 0) return false
+        if (context.hero.dagannothBonesUnnoted) return false
 
         val noted = ServerCacheManager.getItem(NOTED_BONES.asRSCM()) ?: return false
         val spawned = context.objRepo.add(noted, context.dropCoords, context.duration, context.hero)
