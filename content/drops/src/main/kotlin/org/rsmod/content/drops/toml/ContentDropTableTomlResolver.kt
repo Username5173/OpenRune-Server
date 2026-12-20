@@ -99,6 +99,7 @@ constructor(
                 "rareSeed" to SharedDropTables.rareSeed,
                 "megaRare" to SharedDropTables.megaRare,
                 "rareDrop" to SharedDropTables.rareDrop,
+                "talisman" to SharedDropTables.talisman,
             )
     }
 }

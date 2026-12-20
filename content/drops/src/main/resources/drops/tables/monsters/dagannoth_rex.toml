@@ -79,6 +79,7 @@ count = 1
 
 [[main.entries]]
 weight = 1
+boosted = true
 obj = "obj.ring_of_life"
 count = 1
 
@@ -200,6 +201,14 @@ shared = "gem"
 [[main.entries]]
 weight = 1
 nothing = true
+
+[[main.separate_rolls]]
+numerator = 1
+denominator = 128
+
+[[main.separate_rolls.entries]]
+weight = 1
+shared = "talisman"
 
 [[tertiary]]
 numerator = 1

@@ -20,8 +20,21 @@ objs = ["obj.dragon_chainbody", "obj.dragon_2h_sword", "obj.dragon_pickaxe"]
 npcs = ["npc.kalphite_queen", "npc.kalphite_flyingqueen"]
 
 [[boosted]]
-objs = ["obj.dragon_axe", "obj.berzerker_ring"]
+objs = ["obj.mud_battlestaff", "obj.dragon_axe", "obj.viking_helmet_magic", "obj.seer_ring"]
+npcs = ["npc.dagcave_magic_boss"]
+
+[[boosted]]
+objs = ["obj.dragon_axe", "obj.ring_of_life", "obj.berzerker_ring", "obj.warrior_ring"]
 npcs = ["npc.dagcave_melee_boss"]
+
+[[boosted]]
+objs = [
+    "obj.daganoth_cave_magic_shortbow",
+    "obj.dragon_axe",
+    "obj.viking_helmet_range",
+    "obj.ranger_ring",
+]
+npcs = ["npc.dagcave_ranged_boss"]
 
 [[boosted]]
 objs = ["obj.dragon_boots"]
