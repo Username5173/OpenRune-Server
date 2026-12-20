@@ -15,6 +15,7 @@ dependencies {
     implementation(projects.api.random)
     implementation(projects.api.repo)
     implementation(projects.api.route)
+    implementation(projects.content.quest)
     implementation(projects.engine.game)
     implementation(projects.engine.map)
     testImplementation(projects.api.testing.testRandom)

@@ -70,7 +70,7 @@ constructor(
     }
 
     private fun openDoor(door: BoundLocInfo, closed: ObjectServerType, ticks: Int) {
-        world.soundArea(door.coords, "synth.dagganoth_pressure_door_open")
+        world.soundArea(door.coords, "synth.dagganoth_pressure_door_fall")
         locs.add(door.coords, OPEN_LOC, ticks, door.angle, door.shape) {
             locs.add(door.coords, closed.internalName, Int.MAX_VALUE, door.angle, door.shape)
         }
