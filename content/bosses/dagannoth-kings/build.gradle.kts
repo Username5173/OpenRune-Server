@@ -1,6 +1,5 @@
 plugins {
     id("base-conventions")
-    id("game-cache-test-conventions")
 }
 
 dependencies {
@@ -11,12 +10,10 @@ dependencies {
     implementation(projects.api.npc)
     implementation(projects.api.player)
     implementation(projects.api.playerOutput)
-    implementation(projects.api.pluginCommons)
     implementation(projects.api.random)
     implementation(projects.api.repo)
     implementation(projects.api.route)
     implementation(projects.content.quest)
     implementation(projects.engine.game)
     implementation(projects.engine.map)
-    testImplementation(projects.api.testing.testRandom)
 }
