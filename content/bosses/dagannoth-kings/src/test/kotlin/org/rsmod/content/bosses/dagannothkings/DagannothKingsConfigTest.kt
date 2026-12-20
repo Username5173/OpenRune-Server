@@ -56,9 +56,9 @@ class DagannothKingsConfigTest {
     }
 
     @Test
-    fun `kings share the normal boss hp name`() {
+    fun `kings share the echo boss hp name`() {
         for (name in KINGS) {
-            assertEquals("Dagannoth Kings", npc(name).paramsRaw?.get(HP_NAME_PARAM), name)
+            assertEquals("Dagannoth Kings (Echo)", npc(name).paramsRaw?.get(HP_NAME_PARAM), name)
         }
     }
 

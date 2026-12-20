@@ -8869,7 +8869,7 @@ wanderRange = 0
 [npc.params]
 "param.dropped_remains"=-1
 "param.death_anim"="seq.weak_door_fall"
-"param.death_sound"="synth.dagganoth_pressure_door_fall"
+"param.death_sound"="synth.dagganoth_support_door"
 
 [[npc]]
 id = "npc.dagannoth_weak_door_west"
@@ -8881,7 +8881,7 @@ wanderRange = 0
 [npc.params]
 "param.dropped_remains"=-1
 "param.death_anim"="seq.weak_door_fall_west"
-"param.death_sound"="synth.dagganoth_pressure_door_fall"
+"param.death_sound"="synth.dagganoth_support_door"
 
 [[npc]]
 id = "npc.dagannoth_weak_door_north"
@@ -8893,7 +8893,7 @@ wanderRange = 0
 [npc.params]
 "param.dropped_remains"=-1
 "param.death_anim"="seq.weak_door_fall_north"
-"param.death_sound"="synth.dagganoth_pressure_door_fall"
+"param.death_sound"="synth.dagganoth_support_door"
 
 [[npc]]
 id = "npc.dagannoth_dungeon_pressure_pet_rock"
@@ -9586,9 +9586,9 @@ attackRange = 1
 "param.attack_anim"="seq.horror_dagannoth_attack"
 "param.defend_anim"="seq.horror_dagannoth_defend"
 "param.death_anim"="seq.horror_dagannoth_death"
-"param.attack_sound"="synth.dagganoth_attack"
-"param.defend_sound"="synth.dagganoth_hit"
-"param.death_sound"="synth.dagganoth_death"
+"param.attack_sound"="synth.dagganoth_critter_attack"
+"param.defend_sound"="synth.dagganoth_critter_hit"
+"param.death_sound"="synth.dagganoth_critter_death"
 
 [[npc]]
 id = "npc.dungeon_dagganoth_mainroom"
@@ -11331,6 +11331,7 @@ respawnRate = 25
 "param.attack_sound"="synth.waterwave_cast_and_fire"
 "param.defend_sound"="synth.wallasalki_hit"
 "param.death_sound"="synth.wallasalki_death"
+"param.retreat"=60
 
 [[npc]]
 id = "npc.dungeon_dagganoth_magic_monster_deeper"
@@ -11349,6 +11350,7 @@ respawnRate = 25
 "param.attack_sound"="synth.waterwave_cast_and_fire"
 "param.defend_sound"="synth.wallasalki_hit"
 "param.death_sound"="synth.wallasalki_death"
+"param.retreat"=60
 
 [[npc]]
 id = "npc.giant_rockcrab_deeper"
