@@ -1,3 +1,6 @@
 [gamevals.dbrow]
 music_modern_kalphite_lair = 70000
 music_modern_kalphite_cave = 70001
+
+[gamevals.varp]
+kalphite_tattered_head_claimed = 65750

@@ -116,7 +116,8 @@ constructor(
             val loc = locs.firstOrNull { it.id == entrance.id } ?: return@with
             locRepo.del(loc, ROPE_DURATION)
             locRepo.add(loc.coords, CHAMBER_ENTRANCE_WITH_ROPE, ROPE_DURATION, loc.angle, loc.shape)
-            VarPlayerIntMapSetter.set(player, ROPE_VARBIT, 1)
+            VarPlayerIntMapSetter.set(player, CHAMBER_ROPE_VARBIT, 1)
+            VarPlayerIntMapSetter.set(player, CHAMBER_ENTRANCE_VARBIT, 2)
             player.mes("Attached a rope to the chamber entrance.")
         }
 
@@ -245,7 +246,8 @@ constructor(
         private const val SPAWN_ZONE_RADIUS = 2
         private const val CHAMBER_ENTRANCE = "loc.kalphite_chamber_entrance_update"
         private const val CHAMBER_ENTRANCE_WITH_ROPE = "loc.kalphite_chamber_entrance_withrope"
-        private const val ROPE_VARBIT = "varbit.kalphite_chamber_entrance_rope"
+        private const val CHAMBER_ROPE_VARBIT = "varbit.kalphite_rope_2"
+        private const val CHAMBER_ENTRANCE_VARBIT = "varbit.kalphite_chamber_entrance"
         private const val ROPE_DURATION = 5000
         private val KQ_LANDING = CoordGrid(3508, 9493, 0)
         private val UPPER_LAIR_LANDING = CoordGrid(3483, 9510, 2)

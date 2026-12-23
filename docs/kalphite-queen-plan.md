@@ -2,7 +2,7 @@
 
 Branch: `feat/kalphite-queen` (based on `openrune/main` at `33a05f1df`).
 
-Scope of this document: plan only. No gameplay code is written yet.
+This document records the original plan and the implemented state on the branch.
 
 ## Sources
 
@@ -342,17 +342,20 @@ Each phase gets a commit and a short in-game verification note. Tests to add:
 Implemented and live-verified on `feat/kalphite-queen`:
 
 - Rope entrances/exits, upper lair access and `::kq` teleport.
-- Two-form encounter: first-form lethal hit starts the scripted death,
-  4-tick death and 13-tick emerge, then second form at 255 HP.
+- Two-form encounter: first-form lethal hit starts a 3-tick predelay, 4-tick death
+  and 13-tick emerge (20 ticks total), then second form at 255 HP. The queen is
+  invulnerable and interrupted while transitioning; legs spawn at transform and are
+  removed 9 ticks later.
 - A transition deadline clears the first-form damage gate even if the
   scripted ability is interrupted, so the fight can never stick at 0 HP.
 - Generic boss combat now stops the attack loop once the npc reaches 0 HP.
 - Melee/magic/ranged selection, magic chain and ranged splash.
 - Kill count updates via OSRS varp 1516 (the cache dump has no gameval
   symbol for it) and prints the OSRS message.
-- Tattered head is guaranteed on the 256th kill and delivered through
-  `invAddOrDrop`. No separate receipt varp is needed because the count
-  only reaches 256 once.
+- Tattered head is guaranteed once from kill 256 onwards, delivered as a ground
+  drop through `LootDelivery` (so it also credits the collection log and loot
+  tracker). A permanent custom varp `varp.kalphite_tattered_head_claimed` (65750)
+  guards older saves whose kill count is already above 256.
 - Drop table, remains and loot delivery confirmed in live play.
 - Modern music dbrows for the lair and surface cave (`Insect Queen`).
 - NPC pack overrides keep the queen and kalphite spawns on South facing
@@ -399,3 +402,43 @@ Implemented and live-verified on `feat/kalphite-queen`:
 - The crevice's elite-diary and 86-Agility gates were verified with their
   exact denial messages, and the squeeze sounds were observed on the same
   ticks as the packet log.
+
+### Parity alignment pass (implemented)
+
+- First- and second-form melee use a Stab accuracy roll with max hit 31 and weight
+  2 melee / 1 magic / 1 ranged; melee sounds 563/551 go to players within
+  15 tiles.
+- Magic end times are `10 + 15*d` (first form) and `10 + 3*d` (second form); each
+  chained projectile starts from the previous impact. Ranged end time is
+  `10 + 8*d`. Magic hit delays round up, ranged hit delays round down; impact
+  sound 559 has radius 10 on the first form, and second-form magic/spine sounds
+  are plain synth sounds within 15 tiles.
+- Phase two uses a 3-tick predelay before the death animation, transforms 4 ticks
+  later with captured legs facing 0/3, starts the 20-minute revert timer at
+  transform, and removes the legs 9 ticks after transform. Transition callbacks
+  are token-guarded, lethal damage from any source starts the transition, and
+  final-form lethal damage is no longer clamped.
+- Cocoon rolls occur on every non-lethal hit on either form, including zero-damage
+  and non-player hits. The cocoon search centre is the queen's tile + `(2,2)`;
+  the loc plays animation 6272 and then 6273 four ticks later with sound 556
+  (radius 10). Workers spawn at the cocoon facing its rotation, play hatching
+  animation 1188, and teleport two tiles on the next tick in that direction.
+- Lair ropes use separate varbits for the surface entrance (11706) and chamber
+  (`kalphite_rope_2` 4587 = 1, `kalphite_chamber_entrance` 11705 = 2). Completing
+  the Hard Desert Diary makes ropes permanent; otherwise they last
+  `constants.lootdrop_duration` and clear their varbits on despawn. Empty entrance
+  climb-down ops report `You need a rope to do that.`, and the duplicate
+  empty-entrance transport rows were removed.
+- The Weird Old Man has the wiki/Lost City dialogue set (including the looping
+  scream and `mesanim.scared`) and wanders again instead of being frozen.
+- Elite clue rate is 1/100; no normal drop-table row exists for the tattered head.
+- Focused unit tests cover projectile end times and chain timing, hit delays,
+  cocoon exit direction, and the tattered-head once-only predicate.
+
+### Remaining optional / unverified gaps
+
+- GIM/solo instance despawn and reuse rules.
+- Exact `listen`/empty-duration/multi-occupant wording in the lair state peek.
+- Dorgesh-Kaan tunnel op messages.
+- Spectral spirit shield prayer-drain reduction.
+- The post-April-2026 crevice animation change (the captured logs predate it).

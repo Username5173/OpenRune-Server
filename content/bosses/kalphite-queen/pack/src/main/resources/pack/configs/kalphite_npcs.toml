@@ -50,5 +50,3 @@ wanderRange = 5
 id = "npc.kalphite_oldman"
 inherit = "npc.kalphite_oldman"
 respawnDir = "North"
-defaultMode = "None"
-wanderRange = 0

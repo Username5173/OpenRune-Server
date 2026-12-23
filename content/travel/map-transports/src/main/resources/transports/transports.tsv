@@ -3935,32 +3935,16 @@
 2783 4973 1	2845 4973 2	Climb-up Ladder loc.desert_ladder1_2						2
 
 # Kalphite Lair
-3226 3108 0	3483 9510 2	Climb-down Tunnel entrance loc.kalphite_burrow_entrance
 3483 9510 2	3226 3108 0	Climb-up Rope loc.kalphite_burrow_exit						2
-3226 3109 0	3483 9510 2	Climb-down Tunnel entrance loc.kalphite_burrow_entrance
-3227 3110 0	3483 9510 2	Climb-down Tunnel entrance loc.kalphite_burrow_entrance
-3228 3110 0	3483 9510 2	Climb-down Tunnel entrance loc.kalphite_burrow_entrance
-3227 3107 0	3483 9510 2	Climb-down Tunnel entrance loc.kalphite_burrow_entrance
-3228 3107 0	3483 9510 2	Climb-down Tunnel entrance loc.kalphite_burrow_entrance
-3229 3109 0	3483 9510 2	Climb-down Tunnel entrance loc.kalphite_burrow_entrance
-3229 3108 0	3483 9510 2	Climb-down Tunnel entrance loc.kalphite_burrow_entrance
 3484 9510 2	3226 3108 0	Climb-up Rope loc.kalphite_burrow_exit						2
 3483 9509 2	3226 3108 0	Climb-up Rope loc.kalphite_burrow_exit						2
 3514 9521 2	2711 5206 0	Enter Tunnel loc.kalphite_hive_wall_update_entrance
 2711 5206 0	3514 9521 2	Enter Blocked tunnel loc.dorgesh_caves_kalphite_l
 3514 9520 2	2711 5206 0	Enter Tunnel loc.kalphite_hive_wall_update_entrance
 2711 5207 0	3514 9520 2	Enter Blocked tunnel loc.dorgesh_caves_kalphite_r
-3508 9498 2	3508 9493 0	Climb-down Tunnel entrance loc.kalphite_chamber_entrance_update
 3508 9493 0	3508 9497 2	Climb-up Rope loc.kalphite_chamber_exit						2
-3508 9497 2	3508 9493 0	Climb-down Tunnel entrance loc.kalphite_chamber_entrance_update
 3507 9494 0	3508 9497 2	Climb-up Rope loc.kalphite_chamber_exit						2
-3509 9496 2	3508 9493 0	Climb-down Tunnel entrance loc.kalphite_chamber_entrance_update
-3510 9496 2	3508 9493 0	Climb-down Tunnel entrance loc.kalphite_chamber_entrance_update
 3508 9494 0	3508 9497 2	Climb-up Rope loc.kalphite_chamber_exit						2
-3509 9499 2	3508 9493 0	Climb-down Tunnel entrance loc.kalphite_chamber_entrance_update
-3510 9499 2	3508 9493 0	Climb-down Tunnel entrance loc.kalphite_chamber_entrance_update
-3511 9497 2	3508 9493 0	Climb-down Tunnel entrance loc.kalphite_chamber_entrance_update
-3511 9498 2	3508 9493 0	Climb-down Tunnel entrance loc.kalphite_chamber_entrance_update
 
 # Dorgesh-Kaan
 2705 5363 0	2705 5366 1	Climb-up Stairs loc.dorgesh_2stairs_internal						1

@@ -46,7 +46,7 @@ constructor(
 
     private suspend fun ProtectedAccess.squeezeThrough(loc: BoundLocInfo) {
         if (player.agilityLvl < AGILITY_LEVEL) {
-            mes("You need an Agility level of $AGILITY_LEVEL to squeeze through this crevice.")
+            mes("You need level $AGILITY_LEVEL Agility in order to contort your body through this crack.")
             return
         }
         if (!player.desertEliteDiaryComplete) {
@@ -63,8 +63,9 @@ constructor(
     }
 
     private suspend fun ProtectedAccess.squeezeWestToEast() {
-        anim(SEQ_CRACK_ENTER)
         sound(SYNTH_CRACK_ENTER)
+        delay(1)
+        anim(SEQ_CRACK_ENTER, delay = CRACK_ANIM_DELAY)
         exactMove(player.coords, CREVICE_WEST, 0, MOVE_CYCLES, Constants.em_face_east)
         sound(SYNTH_TUNNEL_WALK, delay = TUNNEL_SOUND_DELAY)
         delay(1)
@@ -80,8 +81,9 @@ constructor(
     }
 
     private suspend fun ProtectedAccess.squeezeEastToWest() {
-        anim(SEQ_CRACK_ENTER)
         sound(SYNTH_CRACK_ENTER)
+        delay(1)
+        anim(SEQ_CRACK_ENTER, delay = CRACK_ANIM_DELAY)
         exactMove(player.coords, CREVICE_EAST, 0, MOVE_CYCLES, Constants.em_face_south)
         sound(SYNTH_TUNNEL_WALK, delay = TUNNEL_SOUND_DELAY)
         delay(1)
@@ -110,6 +112,7 @@ constructor(
 
         private const val AGILITY_LEVEL = 86
         private const val MOVE_CYCLES = 30
+        private const val CRACK_ANIM_DELAY = 17
         private const val TUNNEL_SOUND_DELAY = 17
         private const val SEQ_CRACK_ENTER = "seq.agility_shortcut_crack_enter"
         private const val SEQ_TUNNEL_WALK = "seq.agilty_shortcut_tunnel_walk"
