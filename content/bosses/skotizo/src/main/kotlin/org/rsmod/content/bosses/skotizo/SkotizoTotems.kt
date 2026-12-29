@@ -22,7 +22,7 @@ class SkotizoTotems @Inject constructor() : PluginScript() {
         }
         invAdd(inv, DARK_TOTEM, 1)
         soundSynth(SynthType(TOTEM_JOIN_SOUND))
-        mesbox(JOINED)
+        objbox(DARK_TOTEM, JOINED)
     }
 
     private companion object {

@@ -1,15 +1,19 @@
 package org.rsmod.content.drops.tables.monsters
 
+import dtx.impl.chance.RateBoostChanceRollable
 import dtx.rs.RSDropTable
 import dtx.rs.npcs
 import org.rsmod.api.droptable.ClueTier
+import org.rsmod.api.droptable.DropRateBoosts
 import org.rsmod.api.droptable.DropRollItem
 import org.rsmod.api.droptable.RegisterDropTable
 import org.rsmod.api.droptable.clue
+import org.rsmod.api.droptable.dropRollable
 import org.rsmod.api.droptable.rsPlayerGuaranteedTable
 import org.rsmod.api.droptable.rsPlayerTertiaryTable
 import org.rsmod.api.droptable.rsPlayerWeightedTable
 import org.rsmod.content.drops.brimstoneKeyRoll
+import org.rsmod.content.drops.eliteClueDropDenominator
 import org.rsmod.game.entity.Player
 
 @field:RegisterDropTable
@@ -64,7 +68,26 @@ public val skotizoDropTable: RSDropTable<Player, DropRollItem> =
             },
         tertiaries =
             rsPlayerTertiaryTable {
-                1 outOf 5 chance clue(ClueTier.Elite)
+                onBuilder {
+                    addEntry(
+                        RateBoostChanceRollable(
+                            numerator = 1,
+                            denominator = ELITE_CLUE_BASE_DENOMINATOR,
+                            rollable = dropRollable(clue(ClueTier.Elite)),
+                            multiplier = { player, args ->
+                                val caDenominator =
+                                    player.eliteClueDropDenominator(ELITE_CLUE_BASE_DENOMINATOR)
+                                val caMultiplier =
+                                    ELITE_CLUE_BASE_DENOMINATOR.toDouble() /
+                                        caDenominator.toDouble()
+                                val boostPercent =
+                                    DropRateBoosts.clueScrollBoostPercent(player, args)
+                                        .coerceAtLeast(0)
+                                caMultiplier * (1.0 + boostPercent / 100.0)
+                            },
+                        ),
+                    )
+                }
                 1 outOf 10 weight "obj.arceuus_corpse_demon" count 1
                 1 outOf 25 weight "obj.cata_boss_claw" count 1
                 1 outOf 65 weight "obj.skotizopet" count 1
@@ -72,6 +95,8 @@ public val skotizoDropTable: RSDropTable<Player, DropRollItem> =
                 onBuilder { brimstoneKeyRoll() }
             },
     )
+
+private const val ELITE_CLUE_BASE_DENOMINATOR = 5
 
 private val TOTEM_PIECES = listOf("obj.cata_totem1", "obj.cata_totem2", "obj.cata_totem3")
 

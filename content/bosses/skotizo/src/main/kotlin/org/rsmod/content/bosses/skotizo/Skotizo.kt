@@ -97,7 +97,7 @@ constructor(
     private fun melee(): Effect =
         sequence(
             anim(MELEE_ANIM),
-            sound(MELEE_SOUND, radius = SOUND_RADIUS, delay = 20),
+            sound(MELEE_SOUND, radius = SOUND_RADIUS),
             hit {
                 damage(Accuracy(Roll(0..MAX_HIT), meleeAttackType = MeleeAttackType.Stab))
                 type(HitType.Melee)
@@ -116,7 +116,7 @@ constructor(
                     hit {
                         damage(Accuracy(Roll(0..MAX_HIT)))
                         type(HitType.Magic)
-                        spotanim(MAGIC_IMPACT, height = MAGIC_IMPACT_HEIGHT)
+                        spotanim(MAGIC_IMPACT)
                     },
             ),
         )
@@ -138,7 +138,6 @@ constructor(
         const val MAGIC_PROJECTILE = "spotanim.hh_hellfire_burst"
         const val MAGIC_IMPACT = "spotanim.hh_hellfire_hit"
         const val MAGIC_IMPACT_SOUND = "synth.telegrab_hit"
-        const val MAGIC_IMPACT_HEIGHT = 124
 
         val MAGIC_PROJECTILE_CONFIG =
             ProjectileConfig(
@@ -149,7 +148,7 @@ constructor(
                 angle = 16,
                 progress = 226,
                 stepMultiplier = 10,
-                minFlight = 70,
+                originDistance = true,
             )
     }
 }

@@ -12058,16 +12058,19 @@ inherit = "npc.kourend_black_dragon"
 id = "npc.cata_boss"
 inherit = "npc.cata_boss"
 defaultMode = "None"
-maxRange = 30
+maxRange = 17
 wanderRange = 0
 respawnRate = 100
 [npc.params]
 "param.demon"=1
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=40
+"param.poison_immunity"=1
+"param.venom_immunity"=2
 "param.death_anim"="seq.qip_ds_delrith_banished"
 "param.death_sound"=403
 "param.defend_anim"="seq.demon_update_defend"
+"param.defend_sound"=404
 "param.dropped_remains"="obj.infernal_ashes"
 "param.boss_hp_bar_mode"=1
 "param.killcount_varp"="varp.total_cata_boss_kills"
@@ -16962,7 +16965,16 @@ maxRange = 30
 wanderRange = 5
 respawnRate = 100
 [npc.params]
-"param.demon"=1
+"param.undead"=1
+"param.spectral"=true
+"param.poison_immunity"=1
+"param.venom_immunity"=2
+"param.attack_anim"="seq.human_unarmedpunch"
+"param.defend_anim"="seq.human_unarmedblock"
+"param.death_anim"="seq.human_death"
+"param.attack_sound"=924
+"param.defend_sound"=926
+"param.death_sound"=925
 
 [[npc]]
 id = "npc.nzone_grandtree_blackdemon_hard"
@@ -17152,9 +17164,13 @@ wanderRange = 0
 respawnRate = 100
 [npc.params]
 "param.demon"=1
+"param.poison_immunity"=1
+"param.venom_immunity"=2
 "param.attack_anim"="seq.demon_attack"
 "param.defend_anim"="seq.demon_block"
 "param.death_anim"="seq.demon_death"
+"param.attack_sound"=400
+"param.defend_sound"=404
 "param.death_sound"=403
 
 [[npc]]

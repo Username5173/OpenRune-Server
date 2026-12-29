@@ -215,7 +215,6 @@ constructor(
         }
         sendHudZeros(state)
         closeHud(state)
-        deps.worldQueues.add(HELPER_DESPAWN_TICKS) { removeOwnedNpcs(state) }
     }
 
     fun activateAltar(state: ArenaState, altar: Altar, player: Player) {
@@ -288,8 +287,8 @@ constructor(
         }
 
     private fun updateHud(state: ArenaState, player: Player) {
-        sendHudFlags(state, player)
         player.ifOpenOverlay(INTERFACE_HUD, OVERLAY_HUD, eventBus)
+        sendHudFlags(state, player)
     }
 
     private fun sendHudFlags(state: ArenaState, player: Player) {
@@ -520,7 +519,11 @@ constructor(
     fun destroy(state: ArenaState) {
         if (state.destroyed) return
         state.destroyed = true
-        removeOwnedNpcs(state)
+        if (state.deathHandled) {
+            deps.worldQueues.add(HELPER_DESPAWN_TICKS) { removeOwnedNpcs(state) }
+        } else {
+            removeOwnedNpcs(state)
+        }
         closeHud(state)
     }
 

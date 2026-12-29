@@ -15,6 +15,7 @@ import org.rsmod.api.player.hook.ItemTeleportCaster
 import org.rsmod.api.player.hook.TeleportType
 import org.rsmod.api.player.midiSong
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.script.onOpHeldU
 import org.rsmod.api.script.onOpLocU
 import org.rsmod.api.table.MusicRow
 import org.rsmod.game.entity.Npc
@@ -48,7 +49,39 @@ constructor(
         onExitObject { defaultLeaveFlow() }
         onInstancePlayerLeave { arena.closeHudFor(player) }
         onOpLocU(CATACOMBS_ALTAR, DARK_TOTEM) { enterLair(it.loc) }
+        onOpLocU(CATACOMBS_ALTAR, DARKLIGHT) { combineDarklight() }
+        onOpLocU(CATACOMBS_ALTAR, ANCIENT_SHARD) {
+            if (SkotizoArclight.canCreate(inv)) combineDarklight() else catacombsAltarTeleport()
+        }
+        onOpHeldU(ANCIENT_SHARD, DARKLIGHT) { shardsOnDarklight() }
     }
+
+    private suspend fun ProtectedAccess.combineDarklight() {
+        if (!SkotizoArclight.canCreate(inv)) {
+            if (inv.count(ANCIENT_SHARD) < SkotizoArclight.SHARDS_TO_CREATE) {
+                mes(NEED_SHARDS)
+            } else {
+                mes(NEED_DARKLIGHT)
+            }
+            return
+        }
+        val confirmed = choice2("Yes", true, "No", false, title = COMBINE_TITLE)
+        if (!confirmed || !SkotizoArclight.canCreate(inv)) return
+        if (!SkotizoArclight.createArclight(player, inv)) return
+        mes(ARCLIGHT_CREATED)
+    }
+
+    private suspend fun ProtectedAccess.shardsOnDarklight() {
+        if (!isAtCatacombsAltar()) {
+            mes(REQUIRE_ALTAR)
+            return
+        }
+        combineDarklight()
+    }
+
+    private fun ProtectedAccess.isAtCatacombsAltar(): Boolean =
+        player.coords.level == ALTAR_COORDS.level &&
+            player.coords.chebyshevDistance(ALTAR_COORDS) <= ALTAR_USE_RANGE
 
     private suspend fun ProtectedAccess.catacombsAltarTeleport() {
         if (inv.count(ANCIENT_SHARD) < 1) {
@@ -157,6 +190,7 @@ constructor(
                 .filter { it.first != null && it.third != null }
                 .map { SkotizoArena.Altar(it.first!!, it.second, it.third!!) }
         arena.register(session.id, boss, bossTile, validAltars)
+        arena.startBossCombat(arena.stateOf(boss) ?: return, player)
         delay(1)
         player.resetAnim()
         fadeOverlay(0, 0, 0, 255, FADE_DURATION)
@@ -170,7 +204,6 @@ constructor(
         }
         delay(2)
         arena.updateHudFor(boss, player)
-        arena.startBossCombat(arena.stateOf(boss) ?: return, player)
     }
 
     private fun spawn(
@@ -212,7 +245,8 @@ constructor(
     private companion object {
         const val CATACOMBS_ALTAR = "loc.cata_altar"
         const val DARK_TOTEM = "obj.cata_totem"
-        const val ANCIENT_SHARD = "obj.cata_shard"
+        const val DARKLIGHT = SkotizoArclight.DARKLIGHT
+        const val ANCIENT_SHARD = SkotizoArclight.ANCIENT_SHARD
         const val BOSS_NPC = "npc.cata_boss"
         const val CLOSED_ALTAR_LOC = "loc.cata_boss_altar_closed"
         const val OPEN_ALTAR_LOC = "loc.cata_boss_altar_open"
@@ -225,9 +259,20 @@ constructor(
         const val TELEPORT_TITLE = "Where do you want to go? (1 shard)"
         const val NO_SHARD =
             "You need at least 1 ancient shard to use the altar's teleportation powers."
+        const val NEED_SHARDS = "You need three ancient shards to create an Arclight."
+        const val NEED_DARKLIGHT = "You need a Darklight to create an Arclight."
+        const val REQUIRE_ALTAR =
+            "You require additional power from the catacombs altar to create Arclight."
+        const val COMBINE_TITLE = "Combine Darklight with three ancient shards?"
+        const val ARCLIGHT_CREATED =
+            "You combine Darklight with the shards and it seems to glow in your hands creating " +
+                "Arclight. Your Arclight has 1000 charges."
         const val TELEPORT_SOUND_RADIUS = 10
         const val FADE_DURATION = 50
         const val FADE_CLOSE_CYCLES = 2
+        const val ALTAR_USE_RANGE = 5
+
+        val ALTAR_COORDS = CoordGrid(1663, 10047, 0)
 
         val TELEPORT_DESTINATIONS =
             arrayOf(
